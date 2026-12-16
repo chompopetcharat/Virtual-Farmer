@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Virtual Farmer AI Agent · มหาวิทยาลัยเกษตรศาสตร์</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f3f7f6;color:#193938;font:16px/1.65 Tahoma,sans-serif}
+    header,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    header{background:#004e4c;color:#fff;padding:18px 5%}
+    header b{font-size:20px}
+    header small{color:#bde7da}
+    small,footer,.muted{color:#526967;font-size:14px}
+    .push{margin-left:auto}
+    main,footer{width:min(1120px,94%);margin:24px auto}
+    article,aside{background:#fff;border:1px solid #d6e3df;border-radius:18px;padding:clamp(16px,3vw,34px)}
+    .grid{display:grid;grid-template-columns:2fr 1fr;gap:20px}
+    .live{grid-template-columns:30% 1fr}
+    .fold{grid-template-columns:1fr}
+    .fold aside,[hidden]{display:none!important}
+    h1,h2,p{margin:0 0 14px}
+    h1{font-size:clamp(22px,3vw,30px);line-height:1.4}
+    h2{font-size:20px}
+    .tag{color:#006664;letter-spacing:1.5px;font:bold 13px Arial,sans-serif;margin-bottom:12px}
+    .mint{background:#e1f1eb}
+    button,textarea,input{font:inherit;border-radius:10px;border:1px solid #acc6c0;padding:9px 14px;background:#fff;color:#193938}
+    button{cursor:pointer;color:#005b58}
+    button:hover:not(:disabled){background:#d5ede6}
+    .primary{background:#006664;color:#fff;border-color:#006664}
+    .primary:hover:not(:disabled){background:#004e4c}
+    button:disabled{opacity:.55;cursor:default}
+    textarea,input[type="text"],input[type="password"]{width:100%}
+    textarea{resize:vertical}
+    ol{padding-left:24px}
+    li{margin-bottom:8px}
+    .clock{font:bold 26px monospace}
+    .chat{height:44vh;overflow:auto;margin:14px 0;border-block:1px solid #dce5e4;padding:12px 0}
+    .msg{width:fit-content;max-width:86%;padding:10px 16px;background:#f1f4f5;border-radius:14px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+    .mine{margin-left:auto;background:#def2ec}
+    .sys{margin:10px auto;color:#844200;background:#fff4df;text-align:center}
+    .err{color:#b42318;background:#fef3f2;border:1px solid #fecdca;padding:10px 14px;border-radius:10px;margin:10px 0}
+    .ok-badge{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:bold;font-size:14px;background:#d1fae5;color:#065f46}
+    .warn-badge{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:bold;font-size:14px;background:#fef3c7;color:#92400e}
+    .num{font:bold 42px Arial,sans-serif;color:#006664}
+    progress{width:100%;height:14px;accent-color:#006664;margin:4px 0 14px}
+    details{margin-top:16px}
+    summary{cursor:pointer;color:#006664;font-weight:bold}
+    .overlay{background:#fff8eb;border:1px solid #f59e0b;border-radius:14px;padding:18px;margin:12px 0}
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+    .modal{background:#fff;border-radius:16px;padding:24px;max-width:440px;width:100%;border:1px solid #d6e3df}
+    footer{justify-content:space-between}
+    @media(max-width:780px){.grid,.live{grid-template-columns:1fr}.chat{height:38vh}}
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <b>Virtual Farmer AI Agent</b><br />
+      <small>Veterinary Outbreak Investigation Simulator — History Taking</small>
+    </div>
+    <div class="push">Kasetsart University · Pilot Phase 1 (Demo)</div>
+  </header>
+
+  <main>
+    <!-- Pre-01 Access Gate -->
+    <section id="sec-access" class="grid">
+      <article>
+        <div class="tag">PRE-01 / ข้อตกลงก่อนเข้าทดลอง</div>
+        <h1>ยืนยันสิทธิ์เข้าใช้งานระบบฝึกซักประวัติ</h1>
+        <p>ระบบนี้จัดทำเพื่อทดสอบการทำงานและการสื่อสารกับเกษตรกรจำลองในขอบเขต Pilot Phase 1 (CASE-RB-01)</p>
+        <ul>
+          <li>ระบบจะบันทึกบทสนทนาและผลการประเมินไว้เพื่อตรวจคุณภาพและพัฒนาตามขอบเขตโครงการ</li>
+          <li><strong>กรุณาใช้ชื่อและข้อมูลสมมติเท่านั้น</strong> ห้ามกรอกเบอร์โทรศัพท์ อีเมล เลขบัตรประชาชน หรือข้อมูลส่วนบุคคลจริง</li>
+          <li>การรีเฟรชหน้าเว็บหรือเปิดแท็บใหม่จะต้องยืนยันสิทธิ์ใหม่อีกครั้ง</li>
+        </ul>
+        <label class="row" style="align-items:flex-start;margin-top:14px">
+          <input id="ack-box" type="checkbox" style="width:auto;margin-top:5px" />
+          <span>ข้าพเจ้ารับทราบประกาศการเก็บข้อมูลและข้อควรหลีกเลี่ยงข้อมูลส่วนบุคคลจริงแล้ว</span>
+        </label>
+        <div id="access-err" class="err" hidden></div>
+      </article>
+      <aside class="mint">
+        <div class="tag">ข้อมูลเข้าใช้งาน</div>
+        <p><label for="shared-code">รหัสร่วม (Shared Access Code)</label><input id="shared-code" type="password" autocomplete="off" /></p>
+        <p><label for="tester-id">รหัสผู้ทดลอง (Tester ID)</label><input id="tester-id" type="text" autocomplete="off" placeholder="เช่น T01" /></p>
+        <button id="btn-verify" class="primary" onclick="verifyAccess()">เข้าสู่หน้าอ่านโจทย์ →</button>
+      </aside>
+    </section>
+
+    <!-- 01 Scenario Brief -->
+    <section id="sec-intro" hidden class="grid">
+      <article>
+        <div class="tag">01 / SCENARIO BRIEF</div>
+        <h1 id="l0-title"></h1>
+        <div id="l0-body"></div>
+      </article>
+      <aside class="mint">
+        <div class="tag">CASE-RB-01 · ท่ามะกา</div>
+        <div class="num">05:00</div>
+        <h2>นาทีสำหรับซักประวัติ</h2>
+        <p>ท่านสามารถอ่านโจทย์ได้ไม่จำกัดเวลา เวลา 5 นาทีจะเริ่มนับเมื่อกดปุ่มเริ่ม และเดินต่อเนื่องระหว่างพิมพ์และรอคำตอบ</p>
+        <button id="btn-start" class="primary" onclick="startInterview()">เริ่มการซักประวัติ →</button>
+        <div id="intro-err" class="err" hidden></div>
+      </aside>
+    </section>
+
+    <!-- 02 Live Interview -->
+    <section id="sec-live" hidden class="grid live">
+      <aside id="live-brief-aside">
+        <div class="tag">โจทย์ • 01</div>
+        <div id="l0-copy"></div>
+      </aside>
+      <article>
+        <div class="row">
+          <button type="button" onclick="$('sec-live').classList.toggle('fold')">พับ/เปิดโจทย์</button>
+          <b>
+            <svg width="24" height="24" fill="none" stroke="#006664" stroke-width="2" style="vertical-align:middle">
+              <circle cx="12" cy="7" r="4"/><path d="M4 21 Q4 13 12 13 T20 21"/>
+            </svg>
+            <span id="farmer-header">นายสมชาย · เกษตรกรเจ้าของโค</span>
+          </b>
+          <span class="push clock" id="clock">05:00</span>
+        </div>
+
+        <div id="recovery-overlay" class="overlay" hidden>
+          <b>กำลังกู้คืนการเชื่อมต่อกับระบบหลัก...</b>
+          <p class="muted">เวลาฝึกถูกพักไว้ชั่วคราว ระบบจะกู้คืนภายในไม่เกิน 60 วินาที กรุณาอย่าปิดหน้านี้</p>
+          <div id="recovery-clock" class="muted"></div>
+        </div>
+
+        <div id="live-main-area">
+          <div class="chat" id="chat" role="log" aria-live="polite"></div>
+          <div id="live-status" class="muted" role="status"></div>
+          <div id="live-err" class="err" hidden></div>
+          <textarea id="draft" rows="2" placeholder="พิมพ์คำถามภาษาไทยที่นี่ แล้วกดส่งข้อความ..." aria-label="คำถาม"></textarea>
+          <div class="row" style="margin-top:8px">
+            <button id="btn-send" class="primary" onclick="sendMessage()">ส่งข้อความ ↑</button>
+            <button id="btn-finish-ask" class="push" onclick="openFinishModal()">จบการซักประวัติ</button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- 03 Review -->
+    <section id="sec-review" hidden class="grid">
+      <article>
+        <div class="tag">03 / REVIEW</div>
+        <h1>ผลการฝึกซักประวัติ</h1>
+        <div id="review-state-msg" class="muted"></div>
+        <div id="review-bars"></div>
+        <details open>
+          <summary>ทบทวนบทสนทนารอบนี้</summary>
+          <div id="review-history"></div>
+        </details>
+      </article>
+      <aside class="mint" id="review-summary-box">
+        <div id="review-score-block" hidden>
+          <div class="num" id="review-total"></div>
+          <div id="review-badge" style="margin-bottom:12px"></div>
+          <p id="review-feedback"></p>
+        </div>
+        <div id="review-pending-block" hidden>
+          <p id="review-pending-text"></p>
+        </div>
+        <hr />
+        <button id="btn-retry" class="primary" hidden onclick="restartToIntro()">ฝึกอีกครั้ง ↗</button>
+      </aside>
+    </section>
+  </main>
+
+  <div id="finish-modal" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <h2 id="modal-title">ยืนยันจบการซักประวัติ</h2>
+      <p>หากยืนยัน ระบบจะปิดรับข้อความทันทีและเริ่มประเมินบทสนทนา (เวลาระหว่างหน้าต่างนี้ยังคงเดินตามปกติ)</p>
+      <div class="row" style="justify-content:flex-end">
+        <button onclick="closeFinishModal()">กลับไปซักประวัติต่อ</button>
+        <button class="primary" onclick="confirmFinish()">ยืนยันจบ</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <span>Virtual Farmer AI Agent · CASE-RB-01 Demo</span>
+    <span>ใช้ข้อความภาษาไทยเป็นหลัก · ข้อมูลจำลองเท่านั้น</span>
+  </footer>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    // Ephemeral in-memory session state ONLY (AF-01: refresh/new tab resets access)
+    let accessToken = null;
+    let briefData = null;
+    let sessionId = null;
+    let sessionStatus = null;
+    let clockOffsetMs = 0; // server_now_ms - Date.now()
+    let expiresAtMs = 0;
+    let pendingTurn = false;
+    let timerInterval = null;
+    let heartbeatInterval = null;
+    let pollInterval = null;
+    let activeRequestId = null;
+
+    function detectBrowserFamily() {
+      const ua = navigator.userAgent || "";
+      if (/Edg\//i.test(ua)) return "Edge";
+      if (/Chrome\//i.test(ua)) return "Chrome";
+      return "Other";
+    }
+
+    function showSection(id) {
+      for (const el of document.querySelectorAll("main > section")) {
+        el.hidden = el.id !== id;
+      }
+      window.scrollTo(0, 0);
+    }
+
+    function renderBrief(brief) {
+      $("l0-title").textContent = brief.scenario_title;
+      const html = `<p>${brief.prompt}</p><b>${brief.instructions_intro}</b><ol>${brief.instructions.map(x => `<li>${x}</li>`).join("")}</ol>`;
+      $("l0-body").innerHTML = html;
+      $("l0-copy").innerHTML = html;
+      $("farmer-header").textContent = `${brief.farmer_display_name} · ${brief.farmer_display_role}`;
+    }
+
+    async function apiFetch(path, options = {}) {
+      const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
+      if (accessToken) headers["X-Access-Token"] = accessToken;
+      const res = await fetch(path, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      return { ok: res.ok, status: res.status, data };
+    }
+
+    async function verifyAccess() {
+      $("access-err").hidden = true;
+      $("btn-verify").disabled = true;
+      try {
+        const { ok, data } = await apiFetch("/api/access/verify", {
+          method: "POST",
+          body: JSON.stringify({
+            shared_code: $("shared-code").value,
+            tester_id: $("tester-id").value,
+            acknowledged: $("ack-box").checked,
+            browser_family: detectBrowserFamily(),
+          }),
+        });
+        if (!ok) {
+          $("access-err").textContent = data?.detail?.message || data?.message || "ไม่สามารถยืนยันสิทธิ์ได้";
+          $("access-err").hidden = false;
+          return;
+        }
+        accessToken = data.access_token;
+        briefData = data.brief;
+        $("shared-code").value = "";
+        renderBrief(briefData);
+        showSection("sec-intro");
+      } finally {
+        $("btn-verify").disabled = false;
+      }
+    }
+
+    async function startInterview() {
+      $("intro-err").hidden = true;
+      $("btn-start").disabled = true;
+      try {
+        const { ok, data } = await apiFetch("/api/sessions/start", { method: "POST", body: "{}" });
+        if (!ok) {
+          $("intro-err").textContent = data?.detail?.message || data?.message || "ไม่สามารถเริ่มรอบสนทนาได้";
+          $("intro-err").hidden = false;
+          return;
+        }
+        sessionId = data.session_id;
+        sessionStatus = data.status;
+        clockOffsetMs = data.server_now_ms - Date.now();
+        expiresAtMs = data.expires_at_ms;
+        pendingTurn = false;
+        activeRequestId = null;
+
+        $("chat").replaceChildren();
+        $("draft").value = "";
+        $("live-err").hidden = true;
+        $("live-status").textContent = "";
+        $("recovery-overlay").hidden = true;
+        $("live-main-area").hidden = false;
+        $("live-brief-aside").hidden = false;
+        $("sec-live").classList.toggle("fold", innerWidth < 781);
+        setInputLocked(false);
+        showSection("sec-live");
+        startLoops();
+        $("draft").focus();
+      } finally {
+        $("btn-start").disabled = false;
+      }
+    }
+
+    function setInputLocked(locked) {
+      $("btn-send").disabled = locked;
+      // Keep draft editable while waiting for Farmer (AF-02), lock only when session ending/recovering
+    }
+
+    function stopLoops() {
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+      if (heartbeatInterval) { clearInterval(heartbeatInterval); heartbeatInterval = null; }
+    }
+
+    function startLoops() {
+      stopLoops();
+      tickClock();
+      timerInterval = setInterval(tickClock, 250);
+      heartbeatInterval = setInterval(sendHeartbeat, 2000);
+    }
+
+    function tickClock() {
+      if (sessionStatus !== "Active") return;
+      const serverNow = Date.now() + clockOffsetMs;
+      const rem = Math.max(0, Math.ceil((expiresAtMs - serverNow) / 1000));
+      const mm = String(Math.floor(rem / 60)).padStart(2, "0");
+      const ss = String(rem % 60).padStart(2, "0");
+      $("clock").textContent = (rem <= 60 ? "เหลือ " : "") + `${mm}:${ss}`;
+      $("clock").style.color = rem <= 30 ? "#b42318" : rem <= 60 ? "#a65d00" : "#006664";
+      if (rem <= 0) {
+        triggerFinish("TIMEOUT");
+      }
+    }
+
+    async function sendHeartbeat() {
+      if (!sessionId || !["Active", "Recovering"].includes(sessionStatus)) return;
+      try {
+        const { ok, data } = await apiFetch(`/api/sessions/${sessionId}/heartbeat`, { method: "POST", body: "{}" });
+        if (!ok) return;
+        sessionStatus = data.status;
+        clockOffsetMs = data.server_now_ms - Date.now();
+        expiresAtMs = data.expires_at_ms;
+        if (sessionStatus === "Recovering") {
+          $("recovery-overlay").hidden = false;
+          $("live-main-area").hidden = true;
+          $("live-brief-aside").hidden = true;
+          if (data.recovery_remaining_seconds !== null) {
+            $("recovery-clock").textContent = `เวลากู้คืนคงเหลือประมาณ ${Math.ceil(data.recovery_remaining_seconds)} วินาที`;
+          }
+        } else if (sessionStatus === "Active") {
+          $("recovery-overlay").hidden = true;
+          $("live-main-area").hidden = false;
+          $("live-brief-aside").hidden = false;
+        } else if (sessionStatus === "Terminated") {
+          stopLoops();
+          closeFinishModal();
+          openReview();
+        }
+      } catch (_) {}
+    }
+
+    function appendMsg(text, cls = "") {
+      const div = document.createElement("div");
+      div.className = `msg ${cls}`.trim();
+      div.textContent = text;
+      $("chat").append(div);
+      $("chat").scrollTop = $("chat").scrollHeight;
+    }
+
+    async function sendMessage() {
+      if (pendingTurn || sessionStatus !== "Active") return;
+      const text = $("draft").value.trim();
+      if (!text) return;
+      $("live-err").hidden = true;
+
+      const clickEpoch = Date.now() + clockOffsetMs;
+      if (!activeRequestId) {
+        activeRequestId = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+      }
+
+      pendingTurn = true;
+      setInputLocked(true);
+      $("live-status").textContent = "เกษตรกรกำลังตอบ...";
+
+      try {
+        const { ok, status, data } = await apiFetch(`/api/sessions/${sessionId}/message`, {
+          method: "POST",
+          body: JSON.stringify({
+            client_request_id: activeRequestId,
+            message: text,
+            client_click_epoch_ms: Math.round(clickEpoch),
+          }),
+        });
+
+        if (!ok) {
+          if (data?.code === "PII_BLOCKED") {
+            $("live-err").textContent = data.message;
+            $("live-err").hidden = false;
+            activeRequestId = null;
+            return;
+          }
+          if (data?.code === "RECOVERING") {
+            sessionStatus = "Recovering";
+            $("recovery-overlay").hidden = false;
+            $("live-main-area").hidden = true;
+            $("live-brief-aside").hidden = true;
+            return;
+          }
+          if (status === 409 && ["SESSION_EXPIRED", "SESSION_CLOSED", "SESSION_TERMINATED"].includes(data?.detail?.code || data?.code)) {
+            stopLoops();
+            closeFinishModal();
+            openReview();
+            return;
+          }
+          $("live-err").textContent = data?.detail?.message || data?.message || "ส่งข้อความไม่สำเร็จ กรุณาลองอีกครั้ง";
+          $("live-err").hidden = false;
+          return;
+        }
+
+        // Committed on server before display
+        $("draft").value = "";
+        activeRequestId = null;
+        appendMsg(data.turn.user_text, "mine");
+        if (data.turn.system_warning) appendMsg(data.turn.system_warning, "sys");
+        if (data.turn.farmer_text) appendMsg(data.turn.farmer_text, "");
+      } finally {
+        pendingTurn = false;
+        $("live-status").textContent = "";
+        if (sessionStatus === "Active") {
+          setInputLocked(false);
+          $("draft").focus();
+        }
+      }
+    }
+
+    function openFinishModal() {
+      if (sessionStatus !== "Active") return;
+      $("finish-modal").hidden = false;
+    }
+    function closeFinishModal() {
+      $("finish-modal").hidden = true;
+    }
+    function confirmFinish() {
+      closeFinishModal();
+      triggerFinish("MANUAL_END");
+    }
+
+    async function triggerFinish(reason) {
+      if (!sessionId || !["Active", "Recovering"].includes(sessionStatus)) return;
+      sessionStatus = "Closing";
+      stopLoops();
+      $("draft").value = "";
+      $("draft").disabled = true;
+      $("btn-send").disabled = true;
+      $("btn-finish-ask").disabled = true;
+      $("live-status").textContent = "กำลังปิดบทสนทนา...";
+
+      const clickEpoch = Date.now() + clockOffsetMs;
+      await apiFetch(`/api/sessions/${sessionId}/finish`, {
+        method: "POST",
+        body: JSON.stringify({ reason, client_click_epoch_ms: Math.round(clickEpoch) }),
+      });
+      openReview();
+    }
+
+    async function openReview() {
+      showSection("sec-review");
+      $("btn-retry").hidden = true;
+      $("review-score-block").hidden = true;
+      $("review-pending-block").hidden = true;
+      await pollReviewOnce();
+      if (pollInterval) clearInterval(pollInterval);
+      pollInterval = setInterval(pollReviewOnce, 1500);
+    }
+
+    async function pollReviewOnce() {
+      if (!sessionId) return;
+      const { ok, data } = await apiFetch(`/api/sessions/${sessionId}/review`);
+      if (!ok) return;
+      sessionStatus = data.status;
+
+      // Render transcript without waiting/timer clutter
+      const hist = $("review-history");
+      hist.replaceChildren();
+      if (!data.transcript || !data.transcript.length) {
+        const p = document.createElement("p");
+        p.className = "muted";
+        p.textContent = "ไม่มีข้อความในรอบนี้";
+        hist.append(p);
+      } else {
+        for (const t of data.transcript) {
+          const u = document.createElement("div");
+          u.className = "msg mine";
+          u.textContent = t.user_text;
+          hist.append(u);
+          if (t.system_warning) {
+            const s = document.createElement("div");
+            s.className = "msg sys";
+            s.textContent = t.system_warning;
+            hist.append(s);
+          }
+          if (t.farmer_text) {
+            const f = document.createElement("div");
+            f.className = "msg";
+            f.textContent = t.farmer_text;
+            hist.append(f);
+          }
+        }
+      }
+
+      if (data.status === "Assessing") {
+        $("review-state-msg").textContent = "กำลังประเมินผลการซักประวัติ กรุณาอย่าปิดหรือรีเฟรชหน้านี้";
+        return;
+      }
+
+      clearInterval(pollInterval);
+      pollInterval = null;
+      $("review-state-msg").textContent = "";
+      $("btn-retry").hidden = false;
+
+      if (data.status === "Completed" && !data.restricted) {
+        $("review-bars").innerHTML = (data.domains || []).map(d =>
+          `<div class="row"><span>${d.domain_name}</span><b class="push">${d.score} / ${d.max_score}</b></div>` +
+          `<progress value="${d.score}" max="${d.max_score}"></progress>`
+        ).join("");
+        $("review-total").textContent = `${data.total_score} / ${data.max_score}`;
+        $("review-badge").innerHTML = data.passed
+          ? `<span class="ok-badge">ถึงเกณฑ์การฝึก (≥ 9 คะแนน)</span>`
+          : `<span class="warn-badge">ยังไม่ถึงเกณฑ์ (< 9 คะแนน)</span>`;
+        $("review-feedback").textContent = data.feedback_th || "";
+        $("review-score-block").hidden = false;
+      } else {
+        $("review-bars").innerHTML = "";
+        $("review-pending-text").textContent = data.message || "รอบนี้ไม่สามารถแสดงผลคะแนนได้";
+        $("review-pending-block").hidden = false;
+      }
+    }
+
+    function restartToIntro() {
+      sessionId = null;
+      sessionStatus = null;
+      $("draft").disabled = false;
+      $("btn-finish-ask").disabled = false;
+      showSection("sec-intro");
+    }
+
+    // AF-05: Notify server if tab closes before finishing active interview
+    window.addEventListener("pagehide", () => {
+      if (sessionId && accessToken && ["Active", "Recovering"].includes(sessionStatus)) {
+        fetch(`/api/sessions/${sessionId}/close`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Access-Token": accessToken },
+          body: "{}",
+          keepalive: true,
+        }).catch(() => {});
+      }
+    });
+  </script>
+</body>
+</html>
