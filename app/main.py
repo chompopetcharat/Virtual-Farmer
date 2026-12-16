@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -15,11 +16,12 @@ from pydantic import BaseModel, Field
 from app.config import Settings, get_settings
 from app.content import DOMAIN_MAX_SCORES, L0_BRIEF, verify_content_hashes
 from app.evaluator import evaluate_session_transcript
-from app.llm_client import GroqLLMClient, LLMClient
+from app.llm_client import GeminiLLMClient, LLMClient
 from app.pipeline import PipelineUnavailableError, run_conversation_pipeline
 from app.security import detect_obvious_pii, generate_opaque_token, sha256_hex, verify_hash
 from app.storage import DataStore, FirestoreStore, SQLiteStore, StoreConfig, StoreError, utc_now_ts
 
+logger = logging.getLogger("virtual_farmer")
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
@@ -102,7 +104,7 @@ def create_app(
         else:
             store = SQLiteStore(cfg.sqlite_db_path, store_cfg)
 
-    llm = llm_client or GroqLLMClient(api_key=cfg.groq_api_key, usd_to_thb=cfg.usd_to_thb_rate)
+    llm = llm_client or GeminiLLMClient(api_key=cfg.gemini_api_key, usd_to_thb=cfg.usd_to_thb_rate)
 
     # Track in-flight per-session turn lock (one pending Farmer response at a time)
     session_locks: dict[str, asyncio.Lock] = {}
@@ -118,11 +120,13 @@ def create_app(
         turns = store.list_turns(session_id)
         ev_out = await evaluate_session_transcript(
             llm=llm,
-            evaluator_model=cfg.groq_evaluator_model,
+            evaluator_model=cfg.evaluator_model,
             turns=turns,
             eval_timeout_seconds=cfg.eval_timeout_seconds,
         )
         try:
+            if ev_out.status == "PendingReview":
+                logger.warning("Session %s evaluation PendingReview: %s", session_id[:8], ev_out.failure_reason)
             store.commit_evaluation(
                 session_id=session_id,
                 status=ev_out.status,
@@ -273,6 +277,8 @@ def create_app(
                 "turn": existing,
                 "idempotent_replay": True,
                 "status": fresh["status"],
+                "server_now_ms": int(round(now_ts * 1000)),
+                "expires_at_ms": int(round(_effective_deadline(fresh) * 1000)),
                 "remaining_seconds": round(_remaining_seconds(fresh, now_ts), 2),
             }
 
@@ -281,20 +287,25 @@ def create_app(
         if sess["status"] not in ("Active", "Recovering"):
             raise HTTPException(status_code=409, detail={"code": "SESSION_CLOSED", "message": "รอบสนทนาปิดรับข้อความแล้ว"})
 
-        # Check server deadline + click-before-zero proof (no grace period)
+        # Check server deadline + click-before-zero proof (no grace period); paused while Recovering
         now_ts = utc_now_ts()
-        deadline = _effective_deadline(sess)
-        if now_ts > deadline:
-            accepted_before_zero = False
-            if req.client_click_epoch_ms is not None:
-                click_ts = req.client_click_epoch_ms / 1000.0
-                if click_ts <= deadline and (now_ts - click_ts) <= 2.0:
-                    accepted_before_zero = True
-            if not accepted_before_zero:
-                updated = store.finish_session(session_id, "TIMEOUT")
-                if updated["status"] == "Assessing":
-                    background_tasks.add_task(_run_evaluation_job, session_id)
-                raise HTTPException(status_code=409, detail={"code": "SESSION_EXPIRED", "message": "หมดเวลาการซักประวัติแล้ว"})
+        if sess["status"] == "Recovering":
+            if sess.get("recovery_deadline") and now_ts > float(sess["recovery_deadline"]):
+                store.exit_recovery(session_id)
+                raise HTTPException(status_code=409, detail={"code": "RECOVERY_TIMEOUT", "message": "เกินระยะเวลากู้คืนระบบ 60 วินาที"})
+        else:
+            deadline = _effective_deadline(sess)
+            if now_ts > deadline:
+                accepted_before_zero = False
+                if req.client_click_epoch_ms is not None:
+                    click_ts = req.client_click_epoch_ms / 1000.0
+                    if click_ts <= deadline and (now_ts - click_ts) <= 2.0:
+                        accepted_before_zero = True
+                if not accepted_before_zero:
+                    updated = store.finish_session(session_id, "TIMEOUT")
+                    if updated["status"] == "Assessing":
+                        background_tasks.add_task(_run_evaluation_job, session_id)
+                    raise HTTPException(status_code=409, detail={"code": "SESSION_EXPIRED", "message": "หมดเวลาการซักประวัติแล้ว"})
 
         # CR-BS-01: Block obvious PII BEFORE creating Turn or sending to AI; timer keeps running
         pii_cats = detect_obvious_pii(req.message)
@@ -317,42 +328,62 @@ def create_app(
             # Re-check idempotency inside lock
             existing = store.get_turn_by_request_id(session_id, req.client_request_id)
             if existing:
+                now_replay = utc_now_ts()
                 fresh = store.get_session(session_id) or sess
                 return {
                     "turn": existing,
                     "idempotent_replay": True,
                     "status": fresh["status"],
-                    "remaining_seconds": round(_remaining_seconds(fresh, utc_now_ts()), 2),
+                    "server_now_ms": int(round(now_replay * 1000)),
+                    "expires_at_ms": int(round(_effective_deadline(fresh) * 1000)),
+                    "remaining_seconds": round(_remaining_seconds(fresh, now_replay), 2),
                 }
 
             fresh_sess = store.get_session(session_id) or sess
+            if fresh_sess["review_state"] != "Clear" or fresh_sess["status"] == "Terminated":
+                raise HTTPException(status_code=409, detail={"code": "SESSION_TERMINATED", "message": "รอบสนทนาถูกยุติแล้ว"})
             if fresh_sess["status"] == "Recovering":
-                fresh_sess = store.exit_recovery(session_id)
-                if fresh_sess["status"] == "Terminated":
+                if fresh_sess.get("recovery_deadline") and utc_now_ts() > float(fresh_sess["recovery_deadline"]):
+                    store.exit_recovery(session_id)
                     raise HTTPException(status_code=409, detail={"code": "RECOVERY_TIMEOUT", "message": "เกินระยะเวลากู้คืนระบบ 60 วินาที"})
 
             turns = store.list_turns(session_id)
             try:
                 out = await run_conversation_pipeline(
                     llm=llm,
-                    interpreter_model=cfg.groq_interpreter_model,
-                    farmer_model=cfg.groq_farmer_model,
+                    interpreter_model=cfg.interpreter_model,
+                    farmer_model=cfg.farmer_model,
                     user_text=req.message.strip(),
                     turns=turns,
                     disclosed_facts=list(fresh_sess.get("disclosed_facts", [])),
+                    strict_fact_text=cfg.strict_fact_text,
                     turn_timeout_seconds=cfg.turn_timeout_seconds,
                 )
             except PipelineUnavailableError as e:
+                logger.warning("Session %s recovery triggered: %s", session_id[:8], e)
                 rec_sess = store.enter_recovery(session_id, str(e))
+                if rec_sess["status"] == "Terminated":
+                    raise HTTPException(status_code=409, detail={"code": "RECOVERY_TIMEOUT", "message": "เกินระยะเวลากู้คืนระบบ 60 วินาที"})
+                now_err = utc_now_ts()
                 return JSONResponse(
                     status_code=503,
                     content={
                         "code": "RECOVERING",
                         "message": "ระบบเชื่อมต่อบริการ AI ขัดข้องชั่วคราว กำลังพักเวลาและกู้คืน (ไม่เกิน 60 วินาที)",
                         "status": rec_sess["status"],
-                        "remaining_seconds": round(_remaining_seconds(rec_sess, utc_now_ts()), 2),
+                        "remaining_seconds": round(_remaining_seconds(rec_sess, now_err), 2),
+                        "recovery_remaining_seconds": (
+                            max(0.0, round(float(rec_sess["recovery_deadline"]) - now_err, 2))
+                            if rec_sess.get("recovery_deadline")
+                            else None
+                        ),
                     },
                 )
+
+            if fresh_sess["status"] == "Recovering":
+                fresh_sess = store.exit_recovery(session_id)
+                if fresh_sess["status"] == "Terminated":
+                    raise HTTPException(status_code=409, detail={"code": "RECOVERY_TIMEOUT", "message": "เกินระยะเวลากู้คืนระบบ 60 วินาที"})
 
             # Commit before displaying to client (TR-102)
             committed_turn = store.commit_turn(
@@ -366,11 +397,14 @@ def create_app(
                 invocations=out.invocations,
             )
             after_sess = store.get_session(session_id) or fresh_sess
+            now_done = utc_now_ts()
             return {
                 "turn": committed_turn,
                 "idempotent_replay": False,
                 "status": after_sess["status"],
-                "remaining_seconds": round(_remaining_seconds(after_sess, utc_now_ts()), 2),
+                "server_now_ms": int(round(now_done * 1000)),
+                "expires_at_ms": int(round(_effective_deadline(after_sess) * 1000)),
+                "remaining_seconds": round(_remaining_seconds(after_sess, now_done), 2),
             }
 
     @app.post("/api/sessions/{session_id}/finish")
@@ -449,6 +483,8 @@ def create_app(
             )
         elif sess["status"] == "PendingReview":
             payload["message"] = "ระบบบันทึกบทสนทนาไว้เพื่อรอตรวจสอบภายใน รอบนี้ไม่สามารถแสดงผลคะแนนได้ และจะไม่มีการแจ้งคะแนนย้อนหลัง"
+        elif sess["status"] == "Terminated":
+            payload["message"] = "รอบสนทนาสิ้นสุดเนื่องจากไม่สามารถกู้คืนการเชื่อมต่อภายใน 60 วินาที ระบบเก็บข้อความที่ส่งสำเร็จไว้แล้วและงดประเมินคะแนนรอบนี้"
         return payload
 
     # --- Internal governance & CR-BS-03/04/05 controls (Committee / Developer only) ---
@@ -461,6 +497,12 @@ def create_app(
             "budget": store.get_budget_summary(),
             "counters": store.get_counters(),
             "content_hashes": content_hashes,
+            "models": {
+                "interpreter": cfg.interpreter_model,
+                "farmer": cfg.farmer_model,
+                "evaluator": cfg.evaluator_model,
+            },
+            "strict_fact_text": cfg.strict_fact_text,
         }
 
     @app.post("/api/internal/suspend")

@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from app.config import CONTENT_DIR, Settings
 from app.content import SCOPE_WARNING_TEXT, verify_content_hashes
-from app.llm_client import LLMResult
+from app.llm_client import GeminiLLMClient, LLMResult
 from app.main import create_app
 from app.security import detect_obvious_pii, sha256_hex
 from app.storage import SQLiteStore, StoreConfig
@@ -27,11 +27,11 @@ class ScriptedLLM:
         self.eval_mode = eval_mode
         self.calls: list[dict] = []
 
-    async def complete_json(self, *, role, model, system_prompt, user_prompt, temperature, max_tokens, timeout_seconds):
+    async def complete_json(self, *, role, model, system_prompt, user_prompt, temperature, max_tokens, timeout_seconds, response_json_schema=None):
         self.calls.append({"role": role, "model": model, "user_prompt": user_prompt})
         if role == "interpreter":
             if self.fail_interpreter:
-                raise RuntimeError("Simulated Groq 503")
+                raise RuntimeError("Simulated Gemini 503")
             latest = user_prompt.split("ข้อความล่าสุดของผู้ซักประวัติ:")[-1]
             if "ราคา" in latest:
                 payload = {
@@ -115,7 +115,7 @@ def _make_test_env(tmp_path: Path, llm=None, bypass_window: bool = True, max_con
     cfg = Settings(
         storage_backend="sqlite",
         sqlite_db_path=str(tmp_path / "test.db"),
-        groq_api_key="test-key-never-used",
+        gemini_api_key="test-key-never-used",
         shared_access_code_hash=sha256_hex("DEMO-KU-2026"),
         committee_access_code_hash=sha256_hex("COMM-KU-2026"),
         allowed_tester_id_hashes=[sha256_hex(t) for t in testers],
@@ -126,7 +126,7 @@ def _make_test_env(tmp_path: Path, llm=None, bypass_window: bool = True, max_con
         session_duration_seconds=300,
         recovery_timeout_seconds=60,
     )
-    app = create_app(settings=cfg, llm_client=llm or ScriptedLLM())
+    app = create_app(settings=cfg, llm_client=None if llm == "rest" else llm or ScriptedLLM())
     return TestClient(app), app
 
 
@@ -401,3 +401,163 @@ def test_incident_cr_bs_03_04_05_and_encrypted_backup_deletion(tmp_path: Path, m
     assert del_report["deleted_counts"]["sessions"] == 1
     assert sid not in json.dumps(del_report)  # BS-88: zero session IDs in post-deletion report
     assert app.state.store.get_session(sid) is None
+
+
+def test_gemini_rest_session(tmp_path, monkeypatch):
+    import httpx
+    calls = []
+    fake = ScriptedLLM()
+
+    async def post(self, url, *, headers, json):
+        role = "interpreter" if not calls else "evaluator"
+        expected_suffix = "/gemini-3.1-flash-lite:generateContent"
+        assert url.endswith(expected_suffix)
+        assert headers["x-goog-api-key"] == "test-key-never-used"
+        assert json["generationConfig"]["responseMimeType"] == "application/json"
+        if role == "interpreter":
+            assert "responseJsonSchema" in json["generationConfig"]
+        prompt = json["contents"][0]["parts"][0]["text"]
+        if calls:
+            assert "2 ปี 6 เดือน" not in prompt
+        calls.append(role)
+        result = await fake.complete_json(role=role, model="mock", user_prompt=prompt,
+            system_prompt=json["systemInstruction"]["parts"][0]["text"],
+            temperature=0, max_tokens=100, timeout_seconds=1)
+        return httpx.Response(200, request=httpx.Request("POST", url), json={
+            "candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": result.content}]}}],
+            "usageMetadata": {"promptTokenCount": 50, "candidatesTokenCount": 20}})
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", post)
+    client, app = _make_test_env(tmp_path, llm="rest")
+    assert app.state.settings.farmer_model == "gemini-2.5-flash"
+    status_res = client.get("/api/internal/status", headers={"X-Committee-Code": "COMM-KU-2026"})
+    assert status_res.status_code == 200
+    assert status_res.json()["models"] == {
+        "interpreter": "gemini-3.1-flash-lite",
+        "farmer": "gemini-2.5-flash",
+        "evaluator": "gemini-3.1-flash-lite",
+    }
+    assert status_res.json()["strict_fact_text"] is True
+    token, session = _auth_and_start(client, "T01")
+    other, _ = _auth_and_start(client, "T02")
+    path = "/api/sessions/" + session["session_id"]
+    headers = {"X-Access-Token": token}
+    assert client.get("/").status_code == 200
+    response = client.post(path + "/message", headers=headers,
+                           json={"client_request_id": "a", "message": "โคตัวนี้อายุเท่าไรครับ"})
+    assert response.json()["turn"]["farmer_text"] == "อายุประมาณ 2 ปี 6 เดือน"
+    assert client.post(path + "/finish", headers=headers, json={}).status_code == 200
+    assert client.get(path + "/review", headers=headers).json()["status"] == "Completed"
+    assert client.get(path + "/review", headers={"X-Access-Token": other}).status_code == 403
+    assert calls == ["interpreter", "evaluator"]
+
+
+def test_recovery_succeeds_without_resetting_deadline(tmp_path: Path):
+    llm = ScriptedLLM(fail_interpreter=True)
+    client, app = _make_test_env(tmp_path, llm=llm)
+    tok, sess = _auth_and_start(client, "T01")
+    sid = sess["session_id"]
+
+    r1 = client.post(
+        f"/api/sessions/{sid}/message",
+        headers={"X-Access-Token": tok},
+        json={"client_request_id": "req-rec-1", "message": "โคตัวนี้อายุเท่าไรครับ"},
+    )
+    assert r1.status_code == 503
+    assert r1.json()["code"] == "RECOVERING"
+    s1 = app.state.store.get_session(sid)
+    assert s1["status"] == "Recovering"
+    first_deadline = s1["recovery_deadline"]
+
+    # Second failed attempt while still Recovering must NOT reset recovery_deadline
+    time.sleep(0.05)
+    r2 = client.post(
+        f"/api/sessions/{sid}/message",
+        headers={"X-Access-Token": tok},
+        json={"client_request_id": "req-rec-1", "message": "โคตัวนี้อายุเท่าไรครับ"},
+    )
+    assert r2.status_code == 503
+    assert r2.json()["code"] == "RECOVERING"
+    s2 = app.state.store.get_session(sid)
+    assert s2["status"] == "Recovering"
+    assert s2["recovery_deadline"] == first_deadline
+
+    # Provider recovers -> retry same client_request_id succeeds and restores Active with paused_seconds > 0
+    llm.fail_interpreter = False
+    r3 = client.post(
+        f"/api/sessions/{sid}/message",
+        headers={"X-Access-Token": tok},
+        json={"client_request_id": "req-rec-1", "message": "โคตัวนี้อายุเท่าไรครับ"},
+    )
+    assert r3.status_code == 200
+    data = r3.json()
+    assert data["status"] == "Active"
+    assert "server_now_ms" in data and "expires_at_ms" in data
+    assert "2 ปี 6 เดือน" in data["turn"]["farmer_text"]
+    s3 = app.state.store.get_session(sid)
+    assert s3["status"] == "Active"
+    assert s3["paused_seconds"] > 0
+    assert len(app.state.store.list_turns(sid)) == 1
+
+
+def test_recovery_paused_clock_does_not_falsely_expire(tmp_path: Path):
+    llm = ScriptedLLM(fail_interpreter=True)
+    client, app = _make_test_env(tmp_path, llm=llm)
+    tok, sess = _auth_and_start(client, "T01")
+    sid = sess["session_id"]
+
+    r1 = client.post(
+        f"/api/sessions/{sid}/message",
+        headers={"X-Access-Token": tok},
+        json={"client_request_id": "req-rec-clock", "message": "โคตัวนี้อายุเท่าไรครับ"},
+    )
+    assert r1.status_code == 503
+
+    # Set expires_at just 0.5s after outage_started_at while wall-clock now > expires_at
+    s1 = app.state.store.get_session(sid)
+    outage_at = float(s1["outage_started_at"])
+    app.state.store._conn.execute(
+        "UPDATE sessions SET expires_at = ? WHERE session_id = ?",
+        (outage_at + 0.5, sid),
+    )
+    time.sleep(0.6)
+
+    llm.fail_interpreter = False
+    r2 = client.post(
+        f"/api/sessions/{sid}/message",
+        headers={"X-Access-Token": tok},
+        json={"client_request_id": "req-rec-clock", "message": "โคตัวนี้อายุเท่าไรครับ"},
+    )
+    assert r2.status_code == 200
+    assert r2.json()["status"] == "Active"
+
+
+def test_gemini_rest_error_message_is_safe(monkeypatch):
+    import asyncio
+    import httpx
+
+    async def post(self, url, *, headers, json):
+        return httpx.Response(
+            404,
+            request=httpx.Request("POST", url),
+            json={"error": {"code": 404, "message": "models/bad-model is not found", "status": "NOT_FOUND"}},
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", post)
+    client = GeminiLLMClient(api_key="test-key-never-used")
+    with pytest.raises(RuntimeError) as exc_info:
+        asyncio.run(
+            client.complete_json(
+                role="interpreter",
+                model="bad-model",
+                system_prompt="sys",
+                user_prompt="user",
+                temperature=0.0,
+                max_tokens=100,
+                timeout_seconds=5.0,
+            )
+        )
+    msg = str(exc_info.value)
+    assert "404" in msg
+    assert "models/bad-model is not found" in msg
+    assert "test-key-never-used" not in msg

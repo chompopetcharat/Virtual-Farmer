@@ -29,10 +29,12 @@ class Settings:
     backup_dir: str = os.getenv("BACKUP_DIR", str(BASE_DIR / "backups"))
     backup_encryption_key: str = os.getenv("BACKUP_ENCRYPTION_KEY", "")
 
-    groq_api_key: str = os.getenv("GROQ_API_KEY", "")
-    groq_interpreter_model: str = os.getenv("GROQ_INTERPRETER_MODEL", "openai/gpt-oss-20b")
-    groq_farmer_model: str = os.getenv("GROQ_FARMER_MODEL", "openai/gpt-oss-120b")
-    groq_evaluator_model: str = os.getenv("GROQ_EVALUATOR_MODEL", "openai/gpt-oss-120b")
+    gemini_api_key: str = field(default_factory=lambda: os.getenv("GEMINI_API_KEY", ""), repr=False)
+    gemini_model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL") or "gemini-3.1-flash-lite")
+    interpreter_model: str = field(default_factory=lambda: os.getenv("INTERPRETER_MODEL") or os.getenv("GEMINI_MODEL") or "gemini-3.1-flash-lite")
+    farmer_model: str = field(default_factory=lambda: os.getenv("FARMER_MODEL") or os.getenv("GEMINI_MODEL") or "gemini-2.5-flash")
+    evaluator_model: str = field(default_factory=lambda: os.getenv("EVALUATOR_MODEL") or os.getenv("GEMINI_MODEL") or "gemini-3.1-flash-lite")
+    strict_fact_text: bool = field(default_factory=lambda: (os.getenv("STRICT_FACT_TEXT") or "true").lower() != "false")
     usd_to_thb_rate: float = float(os.getenv("USD_TO_THB_RATE", "35.0"))
 
     shared_access_code_hash: str = os.getenv("SHARED_ACCESS_CODE_HASH", "")
@@ -49,7 +51,7 @@ class Settings:
     session_duration_seconds: int = int(os.getenv("SESSION_DURATION_SECONDS", "300"))
     prep_timeout_seconds: int = int(os.getenv("PREP_TIMEOUT_SECONDS", "15"))
     recovery_timeout_seconds: int = int(os.getenv("RECOVERY_TIMEOUT_SECONDS", "60"))
-    turn_timeout_seconds: float = float(os.getenv("TURN_TIMEOUT_SECONDS", "8.0"))
+    turn_timeout_seconds: float = float(os.getenv("TURN_TIMEOUT_SECONDS", "30.0"))
     eval_timeout_seconds: float = float(os.getenv("EVAL_TIMEOUT_SECONDS", "30.0"))
 
     total_budget_thb: float = float(os.getenv("TOTAL_BUDGET_THB", "1000.0"))

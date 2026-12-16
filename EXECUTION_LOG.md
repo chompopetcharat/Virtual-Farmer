@@ -57,3 +57,7 @@ Existing Codespace restarted successfully. Python venv pytest returned 13 passed
 ## Provider and runtime change — 2026-12-16
 
 Owner requested Colab plus Gemini API. Added `notebooks/IP_T01_12_Gemini_Screening.ipynb` for synthetic IP-T01–12 screening using `google-genai`, `GEMINI_API_KEY` from Colab Secrets, JSON responses, and no case or real transcript data. This changes the screening provider and notebook path only. The FastAPI server still uses its configured Groq client until a separate provider change is approved and implemented. Gemini live results remain NOT TESTED until the owner adds the secret and runs the notebook.
+
+## Colab v2 Playground & Demo Day Handover Guide — 2026-12-17
+
+Owner selected `CASE_RB_01_Agent_Colab_Playground_v2.ipynb` (Gemini `google-genai` SDK: `gemini-3.1-flash-lite` Interpreter/Evaluator, `gemini-2.5-flash` Farmer, `STRICT_FACT_TEXT=True`). Saved local script copy at `notebooks/CASE_RB_01_Agent_Colab_Playground_v2.py` (with `if __name__ == '__main__': run_offline_tests()` guard so no live API call runs on import) and created beginner-friendly handover guide `DEMO_DAY_HANDOVER_GUIDE.md` covering Colab, Private GitHub Repo, and optional Cloud Run channels. Live Gemini API interactive verification remains pending owner key/execution on Colab.

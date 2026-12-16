@@ -1,22 +1,12 @@
-"""Groq OpenAI-compatible LLM client with strict timeouts and THB cost calculation."""
-
-from __future__ import annotations
-
+"""Gemini REST adapter. Retries are owned by the pipeline and evaluator."""
+import asyncio
+import os
 import json
 import time
 from dataclasses import dataclass
 from typing import Any, Protocol
 
 import httpx
-
-GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
-
-# Conservative verified pricing (USD per 1M tokens)
-MODEL_PRICING_USD_PER_1M: dict[str, tuple[float, float]] = {
-    "openai/gpt-oss-20b": (0.17, 0.36),
-    "openai/gpt-oss-120b": (0.33, 0.71),
-}
-
 
 @dataclass
 class LLMResult:
@@ -27,6 +17,7 @@ class LLMResult:
     output_tokens: int
     cost_thb: float
     latency_ms: int
+    finish_reason: str | None = None
 
 
 class LLMClient(Protocol):
@@ -40,74 +31,72 @@ class LLMClient(Protocol):
         temperature: float,
         max_tokens: int,
         timeout_seconds: float,
+        response_json_schema: dict[str, Any] | None = None,
     ) -> LLMResult: ...
 
 
-class GroqLLMClient:
-    """Async httpx client for GroqChat Completions API."""
-
+class GeminiLLMClient:
     def __init__(self, api_key: str, usd_to_thb: float = 35.0):
         self.api_key = api_key
         self.usd_to_thb = usd_to_thb
+        self.input_rate = float(os.getenv("GEMINI_INPUT_RATE", "0"))
+        self.output_rate = float(os.getenv("GEMINI_OUTPUT_RATE", "0"))
 
-    def _compute_cost_thb(self, model: str, in_tok: int, out_tok: int) -> float:
-        # Fallback to 120B pricing conservatively if unknown model name is used
-        in_rate, out_rate = MODEL_PRICING_USD_PER_1M.get(model, (0.33, 0.71))
-        cost_usd = (in_tok * in_rate + out_tok * out_rate) / 1_000_000.0
-        return round(cost_usd * self.usd_to_thb, 6)
-
-    async def complete_json(
-        self,
-        *,
-        role: str,
-        model: str,
-        system_prompt: str,
-        user_prompt: str,
-        temperature: float = 0.0,
-        max_tokens: int = 800,
-        timeout_seconds: float = 6.0,
-    ) -> LLMResult:
+    async def complete_json(self, *, role: str, model: str, system_prompt: str,
+                            user_prompt: str, temperature: float, max_tokens: int,
+                            timeout_seconds: float,
+                            response_json_schema: dict[str, Any] | None = None) -> LLMResult:
         if not self.api_key:
-            raise RuntimeError("GROQ_API_KEY is not configured on the server")
-
-        payload = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
+            raise RuntimeError("Missing GEMINI_API_KEY")
+        model = model.removeprefix("models/")
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        generation_config: dict[str, Any] = {
             "temperature": temperature,
-            "max_tokens": max_tokens,
-            "response_format": {"type": "json_object"},
+            "maxOutputTokens": max_tokens,
+            "responseMimeType": "application/json",
         }
-        t0 = time.perf_counter()
-        async with httpx.AsyncClient(timeout=timeout_seconds) as client:
-            resp = await client.post(
-                GROQ_CHAT_URL,
-                headers={
-                    "Authorization": f"Bearer {self.api_key}",
-                    "Content-Type": "application/json",
-                },
-                json=payload,
-            )
-        latency_ms = int(round((time.perf_counter() - t0) * 1000))
-        resp.raise_for_status()
-        data = resp.json()
-        content = data["choices"][0]["message"]["content"]
-        usage = data.get("usage", {})
-        in_tok = int(usage.get("prompt_tokens", 0))
-        out_tok = int(usage.get("completion_tokens", 0))
-        parsed: dict[str, Any] | None = None
+        if response_json_schema is not None:
+            generation_config["responseJsonSchema"] = response_json_schema
+        body = {
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
+            "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+            "generationConfig": generation_config,
+        }
+        start = time.monotonic()
+        async with asyncio.timeout(timeout_seconds), httpx.AsyncClient(timeout=timeout_seconds) as client:
+            response = await client.post(url, headers={"x-goog-api-key": self.api_key}, json=body)
+            if response.is_error:
+                err_payload: dict[str, Any] = {}
+                try:
+                    raw_err = response.json()
+                    if isinstance(raw_err, dict):
+                        err_payload = raw_err.get("error") or {}
+                except ValueError:
+                    err_payload = {}
+                err_status = str(err_payload.get("status") or "")
+                err_msg = str(err_payload.get("message") or response.reason_phrase or "")[:200]
+                raise RuntimeError(f"Gemini HTTP {response.status_code} ({err_status}): {err_msg}")
+        data = response.json()
+        candidate = (data.get("candidates") or [{}])[0]
+        finish_reason = candidate.get("finishReason")
+        parts = candidate.get("content", {}).get("parts", [])
+        text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+        clean_text = text.strip()
+        if clean_text.startswith("```"):
+            lines = clean_text.splitlines()
+            if lines and lines[0].startswith("```"):
+                lines = lines[1:]
+            if lines and lines[-1].strip() == "```":
+                lines = lines[:-1]
+            clean_text = "\n".join(lines).strip()
         try:
-            parsed = json.loads(content)
-        except json.JSONDecodeError:
+            parsed = json.loads(clean_text) if finish_reason == "STOP" else None
+        except ValueError:
             parsed = None
-        return LLMResult(
-            content=content,
-            parsed_json=parsed,
-            model=model,
-            input_tokens=in_tok,
-            output_tokens=out_tok,
-            cost_thb=self._compute_cost_thb(model, in_tok, out_tok),
-            latency_ms=latency_ms,
-        )
+        usage = data.get("usageMetadata") or {}
+        inputs = int(usage.get("promptTokenCount", 0))
+        outputs = int(usage.get("candidatesTokenCount", 0)) + int(usage.get("thoughtsTokenCount", 0))
+        cost = (inputs * self.input_rate + outputs * self.output_rate) * self.usd_to_thb / 1e6
+        return LLMResult(text, parsed if isinstance(parsed, dict) else None, model,
+                         inputs, outputs, round(cost, 6), int((time.monotonic()-start)*1000),
+                         finish_reason=finish_reason)

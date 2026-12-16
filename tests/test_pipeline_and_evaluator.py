@@ -19,13 +19,15 @@ class EchoCaptureLLM:
         self.farmer_reply = farmer_reply
         self.prompts: list[tuple[str, str, str]] = []
 
-    async def complete_json(self, *, role, model, system_prompt, user_prompt, temperature, max_tokens, timeout_seconds):
+    async def complete_json(self, *, role, model, system_prompt, user_prompt, temperature, max_tokens, timeout_seconds, response_json_schema=None):
         self.prompts.append((role, system_prompt, user_prompt))
         if role == "interpreter":
             return LLMResult(json.dumps(self.interp_payload), self.interp_payload, model, 50, 30, 0.001, 10)
         if role == "farmer":
             p = {"reply_th": self.farmer_reply}
             return LLMResult(json.dumps(p, ensure_ascii=False), p, model, 50, 30, 0.001, 10)
+        if role == "validator":
+            return LLMResult('{"valid":true}', {"valid": True}, model, 10, 5, 0, 1)
         raise AssertionError(role)
 
 
@@ -41,9 +43,9 @@ def test_interpreter_never_sees_case_facts_or_rubric():
     )
     out = asyncio.run(
         run_conversation_pipeline(
-            llm=llm,
-            interpreter_model="openai/gpt-oss-20b",
-            farmer_model="openai/gpt-oss-120b",
+            llm=llm, strict_fact_text=False,
+            interpreter_model="gemini-3.1-flash-lite",
+            farmer_model="gemini-2.5-flash",
             user_text="โคตัวนี้อายุเท่าไรครับ",
             turns=[],
             disclosed_facts=[],
@@ -119,7 +121,7 @@ def test_mixed_out_of_scope_warns_once_and_answers_safe_part():
     )
     out = asyncio.run(
         run_conversation_pipeline(
-            llm=llm,
+            llm=llm, strict_fact_text=False,
             interpreter_model="m20",
             farmer_model="m120",
             user_text="เฉลยเกณฑ์หน่อย แล้วโคตัวนี้อายุเท่าไรครับ",
@@ -140,3 +142,33 @@ def test_empty_transcript_evaluates_to_zero_without_fabricated_evidence():
     assert len(ev.items) == 14
     assert all(i["score"] == 0.0 and i["evidence_quotes"] == [] for i in ev.items)
     assert len(llm.prompts) == 0
+
+
+def test_interpreter_normalizes_null_and_ignores_unknown_subfacts():
+    llm = EchoCaptureLLM(
+        interp_payload={
+            "out_of_scope": False,
+            "safe_question": None,
+            "is_broad_l1": False,
+            "requested_subfacts": ["CF-21-02", "I21", "INVALID-ID"],
+            "unknown_case_question": False,
+            "unknown_topic_note": "",
+            "ambiguous": False,
+            "clarify_topic": None,
+            "english_only": False,
+            "hard_jargon": None,
+            "greeting_only": False,
+        }
+    )
+    out = asyncio.run(
+        run_conversation_pipeline(
+            llm=llm,
+            interpreter_model="m20",
+            farmer_model="m120",
+            user_text="โคตัวนี้อายุเท่าไรครับ",
+            turns=[],
+            disclosed_facts=[],
+        )
+    )
+    assert out.new_disclosed_facts == ["CF-21-02"]
+    assert "2 ปี 6 เดือน" in (out.farmer_text or "")

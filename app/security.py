@@ -35,6 +35,7 @@ _THAI_PHONE_RE = re.compile(
 
 def detect_obvious_pii(text: str) -> list[str]:
     """Return PII categories detected without storing or returning the raw PII substring."""
+    text = text.translate(str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789"))
     found: list[str] = []
     if _EMAIL_RE.search(text):
         found.append("email")

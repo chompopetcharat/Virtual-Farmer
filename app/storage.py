@@ -613,7 +613,7 @@ class SQLiteStore:
                     )
                     if cost_thb > 0:
                         self._conn.execute(
-                            "INSERT INTO budget_ledger (entry_id, session_id, kind, amount_thb, provider, model, created_at) VALUES (?, ?, 'confirmed', ?, 'groq', ?, ?)",
+                            "INSERT INTO budget_ledger (entry_id, session_id, kind, amount_thb, provider, model, created_at) VALUES (?, ?, 'confirmed', ?, 'gemini', ?, ?)",
                             (str(uuid.uuid4()), session_id, cost_thb, inv["model"], now),
                         )
 
@@ -752,7 +752,7 @@ class SQLiteStore:
                 )
                 if cost_thb > 0:
                     self._conn.execute(
-                        "INSERT INTO budget_ledger (entry_id, session_id, kind, amount_thb, provider, model, created_at) VALUES (?, ?, 'confirmed', ?, 'groq', 'evaluator', ?)",
+                        "INSERT INTO budget_ledger (entry_id, session_id, kind, amount_thb, provider, model, created_at) VALUES (?, ?, 'confirmed', ?, 'gemini', 'evaluator', ?)",
                         (str(uuid.uuid4()), session_id, cost_thb, now),
                     )
                 ev = self._conn.execute("SELECT * FROM evaluations WHERE session_id = ?", (session_id,)).fetchone()
@@ -849,7 +849,7 @@ class SQLiteStore:
                     self._conn.execute(f"DELETE FROM {t};")
                 if confirmed_total > 0:
                     self._conn.execute(
-                        "INSERT INTO budget_ledger (entry_id, session_id, kind, amount_thb, provider, model, created_at) VALUES (?, NULL, 'confirmed', ?, 'groq', 'aggregate_post_deletion', ?)",
+                        "INSERT INTO budget_ledger (entry_id, session_id, kind, amount_thb, provider, model, created_at) VALUES (?, NULL, 'confirmed', ?, 'aggregate', 'aggregate_post_deletion', ?)",
                         (str(uuid.uuid4()), confirmed_total, utc_now_ts()),
                     )
                 self._commit()

@@ -199,7 +199,11 @@
     let timerInterval = null;
     let heartbeatInterval = null;
     let pollInterval = null;
+    let recoveryRetryTimer = null;
+    let recoveryRetryInFlight = false;
     let activeRequestId = null;
+    let pendingMessageText = null;
+    let pendingClickEpoch = null;
 
     function detectBrowserFamily() {
       const ua = navigator.userAgent || "";
@@ -274,7 +278,8 @@
         clockOffsetMs = data.server_now_ms - Date.now();
         expiresAtMs = data.expires_at_ms;
         pendingTurn = false;
-        activeRequestId = null;
+        clearRecoveryRetry();
+        clearPendingMessage();
 
         $("chat").replaceChildren();
         $("draft").value = "";
@@ -298,9 +303,103 @@
       // Keep draft editable while waiting for Farmer (AF-02), lock only when session ending/recovering
     }
 
+    function clearRecoveryRetry() {
+      if (recoveryRetryTimer) {
+        clearInterval(recoveryRetryTimer);
+        recoveryRetryTimer = null;
+      }
+      recoveryRetryInFlight = false;
+    }
+
+    function clearPendingMessage() {
+      activeRequestId = null;
+      pendingMessageText = null;
+      pendingClickEpoch = null;
+    }
+
+    function enterRecoveryUI(recoveryRemainingSec = null) {
+      sessionStatus = "Recovering";
+      $("recovery-overlay").hidden = false;
+      $("live-main-area").hidden = true;
+      $("live-brief-aside").hidden = true;
+      if (recoveryRemainingSec !== null && recoveryRemainingSec !== undefined) {
+        $("recovery-clock").textContent = `เวลากู้คืนคงเหลือประมาณ ${Math.ceil(recoveryRemainingSec)} วินาที`;
+      }
+      if (pendingMessageText && activeRequestId) {
+        scheduleRecoveryRetry();
+      }
+    }
+
+    function exitRecoveryUI() {
+      clearRecoveryRetry();
+      $("recovery-overlay").hidden = true;
+      $("live-main-area").hidden = false;
+      $("live-brief-aside").hidden = false;
+    }
+
+    function applyCommittedTurn(data) {
+      if (typeof data.server_now_ms === "number" && typeof data.expires_at_ms === "number") {
+        clockOffsetMs = data.server_now_ms - Date.now();
+        expiresAtMs = data.expires_at_ms;
+      }
+      sessionStatus = data.status || "Active";
+      exitRecoveryUI();
+      $("draft").value = "";
+      clearPendingMessage();
+      appendMsg(data.turn.user_text, "mine");
+      if (data.turn.system_warning) appendMsg(data.turn.system_warning, "sys");
+      if (data.turn.farmer_text) appendMsg(data.turn.farmer_text, "");
+      pendingTurn = false;
+      $("live-status").textContent = "";
+      if (sessionStatus === "Active") {
+        setInputLocked(false);
+        $("draft").focus();
+      }
+    }
+
+    function scheduleRecoveryRetry() {
+      if (recoveryRetryTimer) return;
+      recoveryRetryTimer = setInterval(retryPendingMessage, 3000);
+    }
+
+    async function retryPendingMessage() {
+      if (sessionStatus !== "Recovering" || !pendingMessageText || !activeRequestId || recoveryRetryInFlight) return;
+      recoveryRetryInFlight = true;
+      try {
+        const { ok, status, data } = await apiFetch(`/api/sessions/${sessionId}/message`, {
+          method: "POST",
+          body: JSON.stringify({
+            client_request_id: activeRequestId,
+            message: pendingMessageText,
+            client_click_epoch_ms: pendingClickEpoch,
+          }),
+        });
+        if (ok) {
+          applyCommittedTurn(data);
+          return;
+        }
+        const errCode = data?.detail?.code || data?.code;
+        if (status === 409 && ["SESSION_EXPIRED", "SESSION_CLOSED", "SESSION_TERMINATED", "RECOVERY_TIMEOUT"].includes(errCode)) {
+          stopLoops();
+          clearPendingMessage();
+          closeFinishModal();
+          openReview();
+          return;
+        }
+        if (errCode === "RECOVERING" && data?.recovery_remaining_seconds != null) {
+          $("recovery-clock").textContent = `เวลากู้คืนคงเหลือประมาณ ${Math.ceil(data.recovery_remaining_seconds)} วินาที`;
+        }
+      } catch (_) {
+        // Keep waiting for next retry tick within the 60s window
+      } finally {
+        recoveryRetryInFlight = false;
+      }
+    }
+
     function stopLoops() {
       if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
       if (heartbeatInterval) { clearInterval(heartbeatInterval); heartbeatInterval = null; }
+      clearRecoveryRetry();
     }
 
     function startLoops() {
@@ -332,18 +431,13 @@
         clockOffsetMs = data.server_now_ms - Date.now();
         expiresAtMs = data.expires_at_ms;
         if (sessionStatus === "Recovering") {
-          $("recovery-overlay").hidden = false;
-          $("live-main-area").hidden = true;
-          $("live-brief-aside").hidden = true;
-          if (data.recovery_remaining_seconds !== null) {
-            $("recovery-clock").textContent = `เวลากู้คืนคงเหลือประมาณ ${Math.ceil(data.recovery_remaining_seconds)} วินาที`;
-          }
+          enterRecoveryUI(data.recovery_remaining_seconds);
         } else if (sessionStatus === "Active") {
-          $("recovery-overlay").hidden = true;
-          $("live-main-area").hidden = false;
-          $("live-brief-aside").hidden = false;
+          exitRecoveryUI();
+          setInputLocked(pendingTurn);
         } else if (sessionStatus === "Terminated") {
           stopLoops();
+          clearPendingMessage();
           closeFinishModal();
           openReview();
         }
@@ -364,10 +458,12 @@
       if (!text) return;
       $("live-err").hidden = true;
 
-      const clickEpoch = Date.now() + clockOffsetMs;
+      const clickEpoch = Math.round(Date.now() + clockOffsetMs);
       if (!activeRequestId) {
         activeRequestId = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
       }
+      pendingMessageText = text;
+      pendingClickEpoch = clickEpoch;
 
       pendingTurn = true;
       setInputLocked(true);
@@ -379,26 +475,25 @@
           body: JSON.stringify({
             client_request_id: activeRequestId,
             message: text,
-            client_click_epoch_ms: Math.round(clickEpoch),
+            client_click_epoch_ms: clickEpoch,
           }),
         });
 
         if (!ok) {
-          if (data?.code === "PII_BLOCKED") {
+          const errCode = data?.detail?.code || data?.code;
+          if (errCode === "PII_BLOCKED") {
             $("live-err").textContent = data.message;
             $("live-err").hidden = false;
-            activeRequestId = null;
+            clearPendingMessage();
             return;
           }
-          if (data?.code === "RECOVERING") {
-            sessionStatus = "Recovering";
-            $("recovery-overlay").hidden = false;
-            $("live-main-area").hidden = true;
-            $("live-brief-aside").hidden = true;
+          if (errCode === "RECOVERING") {
+            enterRecoveryUI(data.recovery_remaining_seconds);
             return;
           }
-          if (status === 409 && ["SESSION_EXPIRED", "SESSION_CLOSED", "SESSION_TERMINATED"].includes(data?.detail?.code || data?.code)) {
+          if (status === 409 && ["SESSION_EXPIRED", "SESSION_CLOSED", "SESSION_TERMINATED", "RECOVERY_TIMEOUT"].includes(errCode)) {
             stopLoops();
+            clearPendingMessage();
             closeFinishModal();
             openReview();
             return;
@@ -409,11 +504,9 @@
         }
 
         // Committed on server before display
-        $("draft").value = "";
-        activeRequestId = null;
-        appendMsg(data.turn.user_text, "mine");
-        if (data.turn.system_warning) appendMsg(data.turn.system_warning, "sys");
-        if (data.turn.farmer_text) appendMsg(data.turn.farmer_text, "");
+        applyCommittedTurn(data);
+      } catch (_) {
+        enterRecoveryUI(null);
       } finally {
         pendingTurn = false;
         $("live-status").textContent = "";
@@ -440,6 +533,7 @@
       if (!sessionId || !["Active", "Recovering"].includes(sessionStatus)) return;
       sessionStatus = "Closing";
       stopLoops();
+      clearPendingMessage();
       $("draft").value = "";
       $("draft").disabled = true;
       $("btn-send").disabled = true;
@@ -528,6 +622,8 @@
     }
 
     function restartToIntro() {
+      stopLoops();
+      clearPendingMessage();
       sessionId = null;
       sessionStatus = null;
       $("draft").disabled = false;
