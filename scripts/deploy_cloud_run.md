@@ -6,6 +6,31 @@
 
 ---
 
+## 0. เตรียมโค้ดบนเครื่องและอัปโหลดขึ้น GitHub (ทำก่อนเปิด Cloud Shell)
+
+> **สำคัญ:** หากคุณแก้โค้ดในเครื่อง (เช่น ปรับโมเดลใน `app/`) แต่ยังไม่ได้ `git commit` และ `git push` ขึ้น GitHub เมื่อไป `git clone` / `git pull` บน Cloud Shell จะได้ **โค้ดเวอร์ชันเก่า**
+
+1. เปิด **PowerShell** ในโฟลเดอร์ `Z:\MAI_project\ChatGPT` แล้วเช็คสถานะ Git:
+   ```powershell
+   git branch
+   git status -s
+   ```
+   - ปกติ `git branch` ต้องขึ้น `* main`
+   - **กรณีขึ้น `(no branch, rebasing main)`** (มี rebase ค้างอยู่ — *ห้ามใช้ `git rebase --abort`*): ให้รัน 3 คำสั่งนี้ตามลำดับ:
+     ```powershell
+     git stash push --keep-index -m "wip-deploy"
+     git rebase --continue
+     git stash pop
+     ```
+2. เลือกเฉพาะไฟล์โค้ดแอปและเอกสารที่จำเป็น (หลีกเลี่ยง `git add .` เพื่อไม่ให้เผลออัปโหลดไฟล์ `.zip` หรือโฟลเดอร์เก่า; ส่วน `.env` และ `data/app.db` ถูกกันไว้แล้วใน `.gitignore` แล้ว):
+   ```powershell
+   git add app/ tests/ .env.example run_local_gemini.py scripts/deploy_cloud_run.md notebooks/CASE_RB_01_Agent_Colab_Playground_v2.py DEMO_DAY_HANDOVER_GUIDE.md EXECUTION_LOG.md Dockerfile requirements.txt CASE-RB-01_v1.0/
+   git commit -m "Prepare Cloud Run deployment (Gemini v2)"
+   git push origin main
+   ```
+
+---
+
 ## 1. สิ่งที่ต้องเตรียมใน Google Cloud Console (ทำผ่านเว็บเบราว์เซอร์แบบละเอียดทีละคลิก)
 
 > **คำแนะนำ:** เปิดเบราว์เซอร์ Chrome หรือ Edge แล้วล็อกอินด้วยบัญชี Google ที่ต้องการใช้ดูแลระบบตลอดงาน Demo Day
@@ -115,9 +140,13 @@ printf '%s' "$GEMINI_API_KEY" | gcloud secrets create gemini-api-key --data-file
 
 ## 5. Deploy เว็บแอปขึ้น Cloud Run (`asia-southeast1`)
 
-อัปโหลดโค้ดจาก Private GitHub Repo (หรือดึงจาก `git clone`) เข้าไปใน Cloud Shell แล้วรัน:
+อัปโหลดโค้ดจาก Private GitHub Repo (หรือดึงจาก `git clone` / `git pull`) เข้าไปใน Cloud Shell แล้วรัน:
 
 ```bash
+git pull origin main
+git log -n 1 --oneline   # ตรวจว่าได้ commit ล่าสุดตรงกับในเครื่อง
+
+RELEASE_ID="CASE-RB-01-$(git rev-parse --short HEAD)"
 gcloud run deploy virtual-farmer-demo \
   --source . \
   --region asia-southeast1 \
@@ -126,10 +155,21 @@ gcloud run deploy virtual-farmer-demo \
   --min-instances 0 \
   --max-instances 3 \
   --set-secrets "GEMINI_API_KEY=gemini-api-key:latest" \
-  --set-env-vars "APP_ENV=demo,STORAGE_BACKEND=firestore,INTERPRETER_MODEL=gemini-3.1-flash-lite,FARMER_MODEL=gemini-2.5-flash,EVALUATOR_MODEL=gemini-3.1-flash-lite,DEMO_WINDOW_START_ISO=2026-12-19T09:00:00+07:00,DEMO_WINDOW_END_ISO=2026-12-19T16:00:00+07:00,MAX_CONCURRENT_SESSIONS=5,SHARED_ACCESS_CODE_HASH=<HASH>,COMMITTEE_ACCESS_CODE_HASH=<HASH>,ALLOWED_TESTER_ID_HASHES=<HASHES>"
+  --set-env-vars "APP_ENV=demo,STORAGE_BACKEND=firestore,RELEASE_ID=${RELEASE_ID},INTERPRETER_MODEL=gemini-3.1-flash-lite,FARMER_MODEL=gemini-2.5-flash,EVALUATOR_MODEL=gemini-3.1-flash-lite,DEMO_WINDOW_START_ISO=2026-12-19T09:00:00+07:00,DEMO_WINDOW_END_ISO=2026-12-19T16:00:00+07:00,MAX_CONCURRENT_SESSIONS=5,SHARED_ACCESS_CODE_HASH=<HASH>,COMMITTEE_ACCESS_CODE_HASH=<HASH>,ALLOWED_TESTER_ID_HASHES=<HASHES>"
 ```
 
-*(หมายเหตุ: หลัง Deploy เสร็จ Cloud Run จะให้ URL `https://virtual-farmer-demo-...a.run.app` ให้นำไปทดสอบเปิดจาก Chrome/Edge และตรวจ `/healthz` ก่อนส่งให้กรรมการ)*
+### 5.1 วิธีตรวจเช็คหลัง Deploy ว่าเว็บใช้โค้ดและโมเดลล่าสุดจริง
+หลัง Deploy เสร็จ Cloud Run จะให้ URL เช่น `https://virtual-farmer-demo-xxxx.a.run.app` ให้เช็ค 3 จุดนี้ก่อนส่งให้กรรมการ:
+
+1. **เช็คเวอร์ชัน (`/healthz`):** เปิด `https://<URL-ของคุณ>/healthz` ในเบราว์เซอร์
+   - ต้องขึ้น `"status": "ok"` และ `"release_id"` ตรงกับ `CASE-RB-01-<เลข commit>` ที่เพิ่ง deploy
+2. **เช็คโมเดลที่รันจริง (`/api/internal/status`):** รันใน Cloud Shell:
+   ```bash
+   curl -s -H "X-Committee-Code: <รหัสกรรมการ>" https://<URL-ของคุณ>/api/internal/status
+   ```
+   - ตรวจสอบส่วน `"models"` ต้องเป็น `interpreter: "gemini-3.1-flash-lite"`, `farmer: "gemini-2.5-flash"`, `evaluator: "gemini-3.1-flash-lite"` และ `"strict_fact_text": true`
+3. **เช็คหน้าเว็บในเบราว์เซอร์:** เปิด URL หลักด้วย Chrome/Edge แล้วกด **`Ctrl + Shift + R`** (Hard Refresh) เพื่อล้าง cache เก่าของเบราว์เซอร์
+   - *(หากต้องการเช็ค Revision ที่รับ Traffic 100% บน Cloud Run ให้รัน `gcloud run services describe virtual-farmer-demo --region asia-southeast1 --format="yaml(status.traffic, status.latestReadyRevisionName)"`)*
 
 ---
 
@@ -150,3 +190,16 @@ gcloud run deploy virtual-farmer-demo \
    python scripts/backup_and_retention.py delete-d
    ```
    *(รายงานหลังลบจะเหลือเฉพาะยอดรวมที่ไม่อ้างกลับถึงรหัสรอบหรือผู้ทดลอง)*
+
+---
+
+## 7. วิธีเปิดดูบทสนทนาที่เก็บไว้ (Firestore บน Cloud Run)
+
+1. เข้า [Google Cloud Console](https://console.cloud.google.com/) → เลือกโปรเจกต์ `virtual-farmer-demo`
+2. ค้นหาและเปิดบริการ **Firestore** → เลือก Database **`(default)`**
+3. เปิดดู collection **`d_sessions`** → คลิกที่ `session_id` ที่ต้องการ
+4. กดเข้าไปดู subcollection ด้านใน:
+   - **`turns`**: เก็บข้อความที่ผู้ซักประวัติถาม (`user_text`) และคำตอบเกษตรกร (`farmer_text`) เรียงตาม `turn_index`
+   - **`invocations`**: เก็บประวัติการเรียกโมเดล AI และจำนวน token
+
+*(หมายเหตุ: หากทดสอบบนเครื่องด้วย `STORAGE_BACKEND=sqlite` ข้อมูลจะอยู่ในไฟล์ `data/app.db` ตาราง `sessions` และ `turns`)*
