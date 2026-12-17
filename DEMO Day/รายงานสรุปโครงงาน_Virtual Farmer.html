@@ -1,0 +1,1075 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Virtual Farmer (CASE-RB-01) — โปสเตอร์สรุปโครงการ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Kasetsart Inspired Palette: Deep KU Emerald, Nonsee Lime-Gold, Clean Ivory Surface */
+      --ku-deep: #00473E;
+      --ku-primary: #00665B;
+      --ku-mid: #0B7A6E;
+      --ku-soft: #E6F2F0;
+      --ku-soft-border: #BCE0DA;
+      --nonsee: #B2BB1E;
+      --nonsee-dark: #757D08;
+      --nonsee-soft: #F7F8E4;
+      --bg-outer: #EAEEEC;
+      --poster-bg: #FFFFFF;
+      --surface-subtle: #F7FAF9;
+      --ink: #12211E;
+      --ink-secondary: #435652;
+      --ink-muted: #687B77;
+      --border: #DCE6E3;
+      --success-soft: #EAF7F0;
+      --success-border: #A7DFC0;
+      --success-ink: #0B5D38;
+
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --shadow-poster: 0 12px 36px rgba(0, 48, 42, 0.10), 0 2px 8px rgba(0, 48, 42, 0.05);
+      --font-sans: 'IBM Plex Sans Thai', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 14px;
+      background: var(--bg-outer);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .poster-sheet {
+      max-width: 1140px;
+      margin: 0 auto;
+      background: var(--poster-bg);
+      border-radius: 20px;
+      box-shadow: var(--shadow-poster);
+      overflow: hidden;
+      border: 1px solid var(--ku-soft-border);
+    }
+
+    .top-ribbon {
+      height: 7px;
+      background: linear-gradient(90deg, var(--nonsee) 0%, #C8D12B 45%, var(--ku-primary) 100%);
+    }
+
+    /* Hero Header */
+    .poster-header {
+      background: linear-gradient(135deg, var(--ku-deep) 0%, var(--ku-primary) 100%);
+      color: #FFFFFF;
+      padding: 24px 24px 22px;
+    }
+
+    .header-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .eyebrow-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(178, 187, 30, 0.18);
+      border: 1px solid rgba(178, 187, 30, 0.55);
+      color: #ECF098;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    .eyebrow-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--nonsee);
+      flex-shrink: 0;
+    }
+
+    .code-ref {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.88);
+      background: rgba(0, 0, 0, 0.22);
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .hero-main {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .poster-title {
+      margin: 0 0 6px;
+      font-size: clamp(23px, 3vw, 32px);
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
+    }
+
+    .poster-title .accent {
+      color: #E3EB5E;
+    }
+
+    .poster-subtitle {
+      margin: 0;
+      font-size: clamp(14px, 1.5vw, 15.8px);
+      color: rgba(255, 255, 255, 0.92);
+      max-width: 720px;
+    }
+
+    /* Author & CBTU Course Badge */
+    .author-card {
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .cbtu-logo-box {
+      background: #FFFFFF;
+      border-radius: 8px;
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    }
+
+    .cbtu-logo-box img {
+      display: block;
+      height: 32px;
+      width: auto;
+      max-width: 110px;
+      object-fit: contain;
+    }
+
+    .author-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .author-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #E3EB5E;
+      font-weight: 600;
+    }
+
+    .author-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: #FFFFFF;
+      line-height: 1.25;
+    }
+
+    .author-course {
+      font-size: 12.2px;
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    /* Key Stats Strip */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .kpi-item {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: var(--radius-md);
+      padding: 10px 13px;
+    }
+
+    .kpi-value {
+      font-family: 'Plus Jakarta Sans', var(--font-sans);
+      font-size: 19.5px;
+      font-weight: 800;
+      color: #E5EE63;
+      line-height: 1.15;
+      margin-bottom: 2px;
+    }
+
+    .kpi-label {
+      font-size: 12.2px;
+      color: rgba(255, 255, 255, 0.88);
+      line-height: 1.35;
+    }
+
+    /* Main Body */
+    .poster-body {
+      padding: 20px 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .section-card {
+      background: var(--poster-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: var(--ku-deep);
+      color: #FFFFFF;
+      font-family: 'Plus Jakarta Sans', var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 16.5px;
+      font-weight: 700;
+      color: var(--ku-deep);
+      line-height: 1.25;
+    }
+
+    .section-tag {
+      margin-left: auto;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ku-primary);
+      background: var(--ku-soft);
+      padding: 2px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    /* Row 1: Problem & Target Users */
+    .row-context {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    .problem-lead {
+      margin: 0;
+      font-size: 13.8px;
+      color: var(--ink);
+    }
+
+    .epi-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .epi-pill {
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--ku-soft);
+      color: var(--ku-deep);
+      border: 1px solid var(--ku-soft-border);
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .pain-box {
+      background: #FFF9F2;
+      border-left: 4px solid #D97706;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      padding: 8px 11px;
+      font-size: 13px;
+      color: #5C3906;
+    }
+
+    .persona-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 9px;
+    }
+
+    .persona-card {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 10px;
+      align-items: start;
+    }
+
+    .persona-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--ku-soft);
+      color: var(--ku-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .persona-title {
+      margin: 0 0 2px;
+      font-size: 13.8px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .persona-desc {
+      margin: 0;
+      font-size: 12.8px;
+      color: var(--ink-secondary);
+    }
+
+    code.inline-code {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      background: #EAF1EF;
+      color: var(--ku-deep);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    /* Row 2: Centerpiece AI Agent Architecture & Workflow */
+    .arch-section {
+      background: linear-gradient(180deg, #F5FAF8 0%, #FFFFFF 100%);
+      border: 1.5px solid var(--ku-soft-border);
+    }
+
+    .beginner-tip {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      background: var(--nonsee-soft);
+      border: 1px solid #DCE27B;
+      border-radius: var(--radius-md);
+      padding: 9px 12px;
+      font-size: 13px;
+      color: #3C4205;
+    }
+
+    .beginner-tip svg {
+      flex-shrink: 0;
+      margin-top: 2px;
+      color: var(--nonsee-dark);
+    }
+
+    .roles-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
+    }
+
+    .role-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--ku-primary);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .role-card.role-farmer {
+      border-top-color: var(--nonsee);
+    }
+
+    .role-card.role-eval {
+      border-top-color: #0F766E;
+    }
+
+    .role-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .role-name {
+      font-size: 14.8px;
+      font-weight: 700;
+      color: var(--ku-deep);
+      margin: 0;
+    }
+
+    .model-chip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--ku-soft);
+      color: var(--ku-deep);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .role-metaphor {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--nonsee-dark);
+      margin: 0;
+    }
+
+    .role-detail {
+      margin: 0;
+      font-size: 12.8px;
+      color: var(--ink-secondary);
+    }
+
+    .workflow-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+      margin: 2px 0 -4px;
+    }
+
+    .pipeline-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 9px;
+    }
+
+    .pipe-step {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .pipe-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ku-primary);
+    }
+
+    .pipe-num {
+      width: 19px;
+      height: 19px;
+      border-radius: 50%;
+      background: var(--ku-soft);
+      color: var(--ku-deep);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .pipe-title {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .pipe-desc {
+      margin: 0;
+      font-size: 12.3px;
+      color: var(--ink-secondary);
+      line-height: 1.4;
+    }
+
+    /* Row 3: Tests, Limitations, Roadmap */
+    .row-bottom {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    .test-pass-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .pass-box {
+      background: var(--success-soft);
+      border: 1px solid var(--success-border);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+    }
+
+    .pass-num {
+      font-family: 'Plus Jakarta Sans', var(--font-sans);
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--success-ink);
+      line-height: 1.15;
+    }
+
+    .pass-caption {
+      font-size: 11.5px;
+      color: #165B3A;
+      margin-top: 2px;
+      line-height: 1.3;
+    }
+
+    .check-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .check-list li {
+      display: grid;
+      grid-template-columns: 16px 1fr;
+      gap: 7px;
+      font-size: 12.8px;
+      color: var(--ink-secondary);
+      align-items: start;
+    }
+
+    .check-list li strong {
+      color: var(--ink);
+    }
+
+    .icon-check {
+      color: var(--ku-primary);
+      margin-top: 2px;
+    }
+
+    .icon-limit {
+      color: #C26B00;
+      margin-top: 2px;
+    }
+
+    .roadmap-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .phase-item {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--ku-primary);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      padding: 8px 11px;
+    }
+
+    .phase-item.p2 {
+      border-left-color: var(--ku-mid);
+    }
+
+    .phase-item.p3 {
+      border-left-color: var(--nonsee);
+    }
+
+    .phase-head {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 2px;
+    }
+
+    .phase-tag {
+      font-family: 'Plus Jakarta Sans', var(--font-sans);
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--ku-deep);
+      color: #FFFFFF;
+    }
+
+    .phase-item.p3 .phase-tag {
+      background: var(--nonsee-dark);
+    }
+
+    .phase-title {
+      font-size: 13.2px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .phase-desc {
+      margin: 0;
+      font-size: 12.3px;
+      color: var(--ink-secondary);
+      line-height: 1.4;
+    }
+
+    /* Footer */
+    .poster-footer {
+      background: var(--surface-subtle);
+      border-top: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .footer-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      color: var(--ku-deep);
+    }
+
+    .ku-swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      background: var(--ku-primary);
+      box-shadow: 6px 0 0 var(--nonsee);
+      margin-right: 6px;
+    }
+
+    @media (min-width: 768px) {
+      body {
+        padding: 24px;
+      }
+
+      .poster-header {
+        padding: 28px 32px 24px;
+      }
+
+      .hero-main {
+        grid-template-columns: 1fr auto;
+      }
+
+      .poster-body {
+        padding: 24px 32px 28px;
+        gap: 18px;
+      }
+
+      .row-context {
+        grid-template-columns: 1fr 1.1fr;
+      }
+
+      .pipeline-grid {
+        grid-template-columns: repeat(5, 1fr);
+      }
+
+      .pipe-step:not(:last-child)::after {
+        content: "→";
+        position: absolute;
+        right: -9px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 17px;
+        height: 17px;
+        border-radius: 50%;
+        background: var(--ku-soft);
+        color: var(--ku-deep);
+        font-size: 10.5px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 2;
+        border: 1px solid var(--ku-soft-border);
+      }
+    }
+
+    @media (min-width: 980px) {
+      .row-bottom {
+        grid-template-columns: 1.05fr 1fr 1.05fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <article class="poster-sheet" aria-label="โปสเตอร์สรุปโครงการ Virtual Farmer CASE-RB-01">
+    <div class="top-ribbon" aria-hidden="true"></div>
+
+    <!-- HERO BANNER -->
+    <header class="poster-header">
+      <div class="header-top-row">
+        <span class="eyebrow-badge">
+          <span class="eyebrow-dot"></span>
+          AI AGENT PROJECT SHOWCASE • VETERINARY OSCE
+        </span>
+    
+      </div>
+
+      <div class="hero-main">
+        <div>
+          <h1 class="poster-title">
+            ระบบจำลองเกษตรกรเสมือน <span class="accent">(Virtual Farmer)</span>
+          </h1>
+          <p class="poster-subtitle">
+            ต้นแบบ Multi-Role AI Agent ฝึกซักประวัติสอบสวนโรค — ควบคุมข้อเท็จจริงแม่นยำ ไม่แต่งเรื่องเอง และประเมินคะแนน OSCE พร้อมหลักฐานคำพูดจริงอัตโนมัติ
+          </p>
+        </div>
+
+        <div class="author-card" aria-label="ผู้จัดทำโครงการ">
+          <div class="cbtu-logo-box">
+            <img src="data:image/png;base64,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" alt="CBTU">
+          </div>
+          <div class="author-meta">
+            <span class="author-label">ผู้จัดทำ</span>
+            <span class="author-name">เพ็ชรจรัส ชมโพธิ์</span>
+            <span class="author-course">Mini AI Agent Engineering</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-strip" aria-label="ตัวเลขสำคัญของระบบ">
+        <div class="kpi-item">
+          <div class="kpi-value">3 บทบาท AI</div>
+          <div class="kpi-label">แยกหน้าที่ ตีความ • เกษตรกร • ผู้ประเมิน </div>
+        </div>
+        <div class="kpi-item">
+          <div class="kpi-value">4 ขั้นตอนคัดกรอง</div>
+          <div class="kpi-label">คุมการเปิดเผยข้อมูล ป้องกัน AI แต่งเรื่องหรือหลุดความลับ</div>
+        </div>
+        <div class="kpi-item">
+          <div class="kpi-value">14 ข้อ</div>
+          <div class="kpi-label">เกณฑ์ OSCE 4 ด้าน (ผ่าน ≥ 9.0/15) แนบคำถามจริงยืนยัน</div>
+        </div>
+
+      </div>
+    </header>
+
+    <!-- MAIN POSTER CONTENT -->
+    <main class="poster-body">
+
+      <!-- ROW 1: PROBLEM & TARGET USERS -->
+      <div class="row-context">
+        <!-- 01 Problem -->
+        <section class="section-card">
+          <div class="section-head">
+            <span class="step-num">01</span>
+            <h2 class="section-title">ปัญหาและที่มา (Why AI Agent?)</h2>
+            <span class="section-tag">5 มิติระบาดวิทยา</span>
+          </div>
+          <p class="problem-lead">
+            การฝึกซักประวัติทางสัตวแพทย์ (OSCE) ผู้เรียนต้องตั้งคำถามให้ครบองค์ประกอบระบาดวิทยาและสื่อสารกับเกษตรกรอย่างเหมาะสม:
+          </p>
+          <div class="epi-pills">
+            <span class="epi-pill">1. ตัวสัตว์</span>
+            <span class="epi-pill">2. สถานที่</span>
+            <span class="epi-pill">3. เวลา</span>
+            <span class="epi-pill">4. สาเหตุ</span>
+            <span class="epi-pill">5. การควบคุมโรค</span>
+          </div>
+          <div class="pain-box">
+            <strong>Pain Point:</strong> การใช้คนจริงแสดงเป็นเกษตรกรจำลองใช้เวลาและบุคลากรสูง อีกทั้งควบคุมความสม่ำเสมอของข้อมูลและการให้คะแนนได้ยาก
+          </div>
+        </section>
+
+        <!-- 02 Target Users -->
+        <section class="section-card">
+          <div class="section-head">
+            <span class="step-num">02</span>
+            <h2 class="section-title">ผู้ใช้เป้าหมายและคุณค่าที่ได้รับ</h2>
+            <span class="section-tag">2 กลุ่มหลัก</span>
+          </div>
+          <div class="persona-grid">
+            <div class="persona-card">
+              <div class="persona-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+                  <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+                </svg>
+              </div>
+              <div>
+                <h3 class="persona-title">นิสิตสัตวแพทย์ / ผู้ฝึกอบรม</h3>
+                <p class="persona-desc">
+                  ฝึกถาม <strong>“นายสมชาย”</strong> จากโจทย์แบบเรียลไทม์ รู้คะแนนและข้อเสนอแนะรายด้านตามเกณฑ์ OSCE 14 ข้อทันที พร้อมคำแนะนำ
+                </p>
+              </div>
+            </div>
+
+            <div class="persona-card">
+              <div class="persona-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 11l3 3L22 4"></path>
+                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                </svg>
+              </div>
+              <div>
+                <h3 class="persona-title">อาจารย์ผู้สอน / ผู้ประเมิน</h3>
+                <p class="persona-desc">
+                  ลดภาระแสดงบทบาทสมมติและตรวจเบื้องต้น มีหลักฐานคำพูดจริงและไฟล์ JSONตรวจสอบย้อนหลัง
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ROW 2: CENTERPIECE — AI AGENT ARCHITECTURE & WORKFLOW -->
+      <section class="section-card arch-section">
+        <div class="section-head">
+          <span class="step-num">03</span>
+          <h2 class="section-title">แนวคิดการออกแบบ AI Agent 3 บทบาท &amp; ลำดับการทำงาน</h2>
+          <span class="section-tag">Core Architecture</span>
+        </div>
+
+        <div class="beginner-tip">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="16" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+          </svg>
+          <div>
+            <strong>ไอเดียหลัก: แทนที่จะสั่ง AI ตัวเดียวทำทุกอย่างจนเสี่ยง “แต่งเรื่องเอง” เรา<strong>แบ่ง AI เป็น 3 หน้าที่ย่อย คุมความจริงและบังคับตอบเป็น JSON จึงแม่นยำและตรวจสอบได้จริง
+          </div>
+        </div>
+
+        <!-- 3 LLM Roles -->
+        <div class="roles-grid">
+          <div class="role-card">
+            <div class="role-top">
+              <h3 class="role-name">1. Interpreter</h3>
+              <span class="model-chip">gemini-3.1-flash-lite</span>
+            </div>
+            <p class="role-metaphor">ผู้แปลเจตนาคำถาม</p>
+            <p class="role-detail">
+              จับคู่คำถามกับรหัสข้อเท็จจริง (<code class="inline-code">CF-xx-xx</code>, <code class="inline-code">UNK-xx</code>) ใน <code class="inline-code">INTERPRETER_CATALOG</code> และคัดแยกคำถามคลุมเครือหรือนอกเรื่อง
+            </p>
+          </div>
+
+          <div class="role-card role-farmer">
+            <div class="role-top">
+              <h3 class="role-name">2. Farmer (นายสมชาย)</h3>
+              <span class="model-chip">gemini-2.5-flash</span>
+            </div>
+            <p class="role-metaphor">เกษตรกรผู้ให้ประวัติ &amp; ตรวจคำตอบซ้ำ</p>
+            <p class="role-detail">
+              ตอบสุภาพ กระชับ ไม่วินิจฉัยโรคแทน เฉพาะข้อมูลที่อนุญาต พร้อมตรวจซ้ำด้วย <code class="inline-code">validate_reply()</code> กันหลุดข้อมูลลับ
+            </p>
+          </div>
+
+          <div class="role-card role-eval">
+            <div class="role-top">
+              <h3 class="role-name">3. Evaluator</h3>
+              <span class="model-chip">gemini-3.1-flash-lite</span>
+            </div>
+            <p class="role-metaphor">กรรมการประเมิน OSCE อิสระ</p>
+            <p class="role-detail">
+              ให้คะแนนเฉพาะคำถามผู้เรียนตาม <code class="inline-code">RUBRIC_ITEMS</code> 14 ข้อ บังคับอ้างอิงประโยคจริง (<code class="inline-code">evidence_quotes</code>) พร้อมคำแนะนำภาษาไทย
+            </p>
+          </div>
+        </div>
+
+        <!-- 5-Step Workflow -->
+        <div class="workflow-label">5 ขั้นตอนการทำงานตั้งแต่เริ่มจนจบเซสชัน (End-to-End Flow)</div>
+        <div class="pipeline-grid">
+          <div class="pipe-step">
+            <span class="pipe-badge"><span class="pipe-num">1</span> รับข้อความ</span>
+            <h4 class="pipe-title">Input &amp; PII Guard</h4>
+            <p class="pipe-desc">
+              เช็ก API Key แสดง <code class="inline-code">L0_BRIEF</code> รับคำถาม (1–4,000 ตัวอักษร, ≤100 รอบ) บล็อก PII/เลขไทยด้วย <code class="inline-code">detect_pii()</code>
+            </p>
+          </div>
+
+          <div class="pipe-step">
+            <span class="pipe-badge"><span class="pipe-num">2</span> Stage 1</span>
+            <h4 class="pipe-title">Interpret Intent</h4>
+            <p class="pipe-desc">
+              แปลงคำถามเป็นรหัสข้อมูล และตรวจโครงสร้าง JSON กับรหัสจริงด้วย <code class="inline-code">valid_interpretation()</code>
+            </p>
+          </div>
+
+          <div class="pipe-step">
+            <span class="pipe-badge"><span class="pipe-num">3</span> Stage 2</span>
+            <h4 class="pipe-title">Disclosure Control</h4>
+            <p class="pipe-desc">
+              ดักคำถามกว้าง (<code class="inline-code">L1</code>), นอกเรื่อง, อังกฤษ/ศัพท์เทคนิค ดึงเฉพาะ <code class="inline-code">CASE_FACTS</code> &amp; <code class="inline-code">UNKNOWN_FACTS</code> ที่อนุญาต
+            </p>
+          </div>
+
+          <div class="pipe-step">
+            <span class="pipe-badge"><span class="pipe-num">4</span> Stage 3–4</span>
+            <h4 class="pipe-title">Farmer Reply</h4>
+            <p class="pipe-desc">
+              โหมด <code class="inline-code">STRICT_FACT_TEXT=True</code> ส่งข้อมูลตรง / <code class="inline-code">False</code> ให้ Farmer เรียบเรียงและตรวจด้วย <code class="inline-code">validate_reply()</code>
+            </p>
+          </div>
+
+          <div class="pipe-step">
+            <span class="pipe-badge"><span class="pipe-num">5</span> จบเซสชัน</span>
+            <h4 class="pipe-title">Evaluate &amp; Export</h4>
+            <p class="pipe-desc">
+              พิมพ์ <code class="inline-code">จบ</code> / <code class="inline-code">finish</code> ประเมิน 14 ข้อ แสดงผลรีวิว และบันทึก JSON พร้อมสถิติ Token (<code class="inline-code">usage_summary</code>)
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ROW 3: VERIFIED TESTS, LIMITATIONS, ROADMAP -->
+      <div class="row-bottom">
+        <!-- 04 Test Results (Updated with v3.py actual runs) -->
+        <section class="section-card">
+          <div class="section-head">
+            <span class="step-num">04</span>
+            <h2 class="section-title">ผลการทดสอบจริง (v3.py)</h2>
+          </div>
+
+          <div class="test-pass-grid" aria-label="ผลรันการทดสอบใน .venv">
+            <div class="pass-box">
+              <div class="pass-num">18 / 18 Passed</div>
+              <div class="pass-caption"><code class="inline-code">run_offline_tests()</code> Regression (Exit 0)</div>
+            </div>
+            <div class="pass-box">
+              <div class="pass-num">13 / 13 Passed</div>
+              <div class="pass-caption"><code class="inline-code">pytest</code> อัตโนมัติใน <strong>0.37 วินาที</strong></div>
+            </div>
+          </div>
+
+          <ul class="check-list">
+            <li>
+              <svg class="icon-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span><strong>ดัก PII เลขไทย:</strong> บล็อกข้อมูลส่วนบุคคลก่อนส่งเข้าโมเดล</span>
+            </li>
+            <li>
+              <svg class="icon-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span><strong>กันรหัสปลอม:</strong> ปฏิเสธ JSON ผิดรูปและรหัสที่ไม่มีอยู่จริง</span>
+            </li>
+            <li>
+              <svg class="icon-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span><strong>คุมขอบเขตคำตอบ:</strong> ทดสอบ <code class="inline-code">L1</code>, ไม่ทราบ, นอกเรื่อง, คลุมเครือ &amp; <code class="inline-code">PendingReview</code></span>
+            </li>
+            <li>
+              <svg class="icon-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span><strong>ตรวจหลักฐานคะแนน:</strong> ยืนยัน <code class="inline-code">evidence_quotes</code> ตรงคำพูดผู้ถามจริง</span>
+            </li>
+          </ul>
+        </section>
+
+        <!-- 05 Limitations -->
+        <section class="section-card">
+          <div class="section-head">
+            <span class="step-num">05</span>
+            <h2 class="section-title">ข้อจำกัดต้นแบบปัจจุบัน</h2>
+          </div>
+          <ul class="check-list">
+            <li>
+              <svg class="icon-limit" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+              <span><strong>โหมดข้อความตรง:</strong> เปิด <code class="inline-code">STRICT_FACT_TEXT = True</code> ส่งข้อมูลจากคลังตรงๆ ข้ามการเรียบเรียงภาษาชั่วคราว</span>
+            </li>
+            <li>
+              <svg class="icon-limit" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+              <span><strong>รองรับเคสเดียว:</strong> ข้อมูลยัง Hardcoded เฉพาะโรคพิษสุนัขบ้าในโค (<code class="inline-code">CASE-RB-01</code>)</span>
+            </li>
+            <li>
+              <svg class="icon-limit" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+              <span><strong>Colab / CLI:</strong> ใช้งานผ่าน <code class="inline-code">interactive_chat()</code> ยังไม่มีหน้าเว็บ UI</span>
+            </li>
+            <li>
+              <svg class="icon-limit" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+              <span><strong>ต้นทุน &amp; รีวิวซ้ำ:</strong> ยังไม่คำนวณเงินบาท (<code class="inline-code">cost_thb: None</code>) และขึ้น <code class="inline-code">PendingReview</code> หากประเมินไม่ผ่านตรวจ 2 ครั้ง</span>
+            </li>
+          </ul>
+        </section>
+
+        <!-- 06 Roadmap -->
+        <section class="section-card">
+          <div class="section-head">
+            <span class="step-num">06</span>
+            <h2 class="section-title">แผนพัฒนาต่อ (Next Steps)</h2>
+          </div>
+          <div class="roadmap-list">
+            <div class="phase-item p1">
+              <div class="phase-head">
+                <span class="phase-tag">Phase I</span>
+                <span class="phase-title">ภาษาธรรมชาติ &amp; วัดต้นทุน</span>
+              </div>
+              <p class="phase-desc">
+                เปิด <code class="inline-code">STRICT_FACT_TEXT = False</code> ทดสอบจริงกับผู้เรียนเพื่อลด <code class="inline-code">PendingReview</code> และคำนวณ <code class="inline-code">cost_thb</code>
+              </p>
+            </div>
+
+            <div class="phase-item p2">
+              <div class="phase-head">
+                <span class="phase-tag">Phase II</span>
+                <span class="phase-title">Web UI, เสียงพูด (STT) &amp; Cloud</span>
+              </div>
+              <p class="phase-desc">
+                สร้างหน้าเว็บแชท รองรับการพูดซักประวัติภาษาไทย (<strong>STT</strong>) และนำขึ้น <strong>Google Cloud Run</strong> พร้อมฐานข้อมูล
+              </p>
+            </div>
+
+            <div class="phase-item p3">
+              <div class="phase-head">
+                <span class="phase-tag">Phase III</span>
+                <span class="phase-title">Full Voice &amp; หลายกรณีศึกษา</span>
+              </div>
+              <p class="phase-desc">
+                เพิ่มเสียงโต้ตอบสมจริง (<strong>TTS</strong>) แยกไฟล์ Config (JSON/YAML) รองรับหลายโรค และสร้างแดชบอร์ดอาจารย์
+              </p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="poster-footer">
+      <div class="footer-brand">
+        <span class="ku-swatch" aria-hidden="true"></span>
+        <span>เพ็ชรจรัส ชมโพธิ์ • Mini AI Agent Engineering CBTU</span>
+      </div>
+    </footer>
+  </article>
+</body>
+</html>
